@@ -17,15 +17,6 @@ Suggested mocks:
 - Monkeypatch os.path.exists / os.path.getsize / os.remove for file operations
 """
 
-import os
-from datetime import datetime
-from vitalx.extraction import (
-    export_tables_to_spreadsheets,
-    cleanup_old_csvs,
-    TABLE_SQL_MAPPING,
-)
-from vitalx.exceptions import CsvExportError
-
 
 def test_table_sql_mapping_has_four_tables():
     """

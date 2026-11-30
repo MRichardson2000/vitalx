@@ -17,22 +17,6 @@ Suggested approach: Mock at the dbutils level to avoid needing a real
 database, but test the complete orchestration at the service level.
 """
 
-from datetime import datetime, timedelta
-from vitalx.service import (
-    insert_walk,
-    insert_sleep,
-    update_streak,
-    did_log_walk_today,
-    did_log_sleep_today,
-    get_latest_streak,
-    get_total_steps,
-    get_total_sleep_time,
-    validate_streak,
-)
-from vitalx.vitalx import VitalXWalk, VitalXSleep
-from vitalx.exceptions import ValidationError, DatabaseError
-from tests.fixtures.sample_data import SAMPLE_WALK, SAMPLE_SLEEP
-
 
 def test_user_logs_walk_full_flow(mock_execute_query, mock_fetch_result):
     """

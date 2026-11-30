@@ -14,12 +14,6 @@ Suggested mocks: None needed - validation functions are pure.
 Use pytest.raises(ValidationError) to test error cases.
 """
 
-from datetime import datetime
-import pytest
-from vitalx.validation import validate_walk, validate_sleep
-from vitalx.vitalx import VitalXWalk, VitalXSleep
-from vitalx.exceptions import ValidationError
-
 
 def test_validate_walk_positive_values_passes(sample_walk):
     """

@@ -16,17 +16,6 @@ Suggested mocks:
 - Use tmp_path fixture to create temporary .sql files for load_sql_as_text tests
 """
 
-import pytest
-from pathlib import Path
-from vitalx.dbutils import (
-    get_engine,
-    fetch_result,
-    execute_query,
-    load_sql_as_text,
-    create_schemas,
-)
-from vitalx.exceptions import DatabaseError, ReadSqlAsTextError
-
 
 def test_get_engine_returns_engine(monkeypatch):
     """

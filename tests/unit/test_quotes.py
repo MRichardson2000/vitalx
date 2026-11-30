@@ -11,9 +11,6 @@ Suggested mocks:
 - Mock random.choice to return a specific quote for deterministic testing
 """
 
-import random
-from vitalx.quotes import get_random_quote, QUOTES
-
 
 def test_get_random_quote_returns_string():
     """

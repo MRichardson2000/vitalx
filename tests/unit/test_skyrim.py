@@ -18,15 +18,6 @@ Suggested mocks:
 - Monkeypatch skyrim.load_state / save_state to control state without touching disk
 """
 
-from datetime import datetime
-from skyrim.skyrim import (
-    load_state,
-    save_state,
-    skyrim_journey,
-    SKYRIM_CITIES,
-    STATE_FILE,
-)
-
 
 def test_load_state_returns_default_when_file_missing(tmp_path, monkeypatch):
     """

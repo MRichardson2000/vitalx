@@ -15,17 +15,6 @@ Suggested mocks: None needed - these are path constants computed at import time.
 You can assert on the path structure without mocking.
 """
 
-from pathlib import Path
-from vitalx.utils import (
-    DBO,
-    CREATES_DBO,
-    ANALYTICS_DBO,
-    PROJECT_ROOT,
-    LOG_DIR,
-    LOG_FILE,
-    EXPORTS_FOLDER,
-)
-
 
 def test_dbo_is_path_to_dbo_directory():
     """

@@ -7,17 +7,12 @@ directory and all subdirectories.
 
 import logging
 import pytest
-from datetime import datetime
-from unittest.mock import MagicMock
 
 from vitalx.vitalx import VitalXWalk, VitalXSleep, Weather
 from tests.fixtures.sample_data import (
     SAMPLE_WALK,
     SAMPLE_SLEEP,
     SAMPLE_WEATHER,
-    SAMPLE_WALK_ROWS,
-    SAMPLE_SLEEP_ROWS,
-    SAMPLE_STREAK_ROWS,
 )
 
 

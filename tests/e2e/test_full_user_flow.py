@@ -24,7 +24,6 @@ use a real test database.
 """
 
 import pytest
-from datetime import datetime
 
 
 @pytest.mark.e2e

@@ -17,13 +17,6 @@ Suggested mocks:
 - Mock vitalx.dbutils.load_sql_as_text and execute_query
 """
 
-import pandas as pd
-from api.openmeteo.weather_api import (
-    get_weather_data,
-    ensure_table_exists,
-    write_to_db,
-)
-
 
 def test_get_weather_data_returns_dataframe(monkeypatch):
     """

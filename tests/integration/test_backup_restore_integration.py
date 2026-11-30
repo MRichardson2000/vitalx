@@ -14,14 +14,6 @@ Suggested approach: Use tmp_path for file operations, mock the database
 layer where needed.
 """
 
-import os
-import gzip
-from datetime import datetime, timedelta
-from vitalx.extraction import export_tables_to_spreadsheets, cleanup_old_csvs
-from vitalx.csv_backup import import_spreadsheets_to_database
-from vitalx.pg_backup import perform_daily_pg_backup, cleanup_old_pg_backups
-from vitalx.exceptions import CsvExportError, CsvImportError, DatabaseError
-
 
 def test_export_then_import_round_trip(monkeypatch, tmp_path):
     """

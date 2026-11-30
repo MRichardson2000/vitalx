@@ -14,9 +14,6 @@ Suggested mocks:
 - Mock logging.handlers.RotatingFileHandler to avoid writing real files
 """
 
-import logging
-from vitalx.logger import get_logger, setup_logging
-
 
 def test_get_logger_returns_logger():
     """

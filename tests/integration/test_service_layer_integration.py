@@ -18,25 +18,6 @@ Suggested approach: Use a test database (Docker Postgres) or mock at the
 dbutils level while testing service-level orchestration.
 """
 
-from datetime import datetime, timedelta, date
-from vitalx.service import (
-    insert_walk,
-    insert_sleep,
-    insert_weather,
-    update_streak,
-    get_walk_history,
-    get_sleep_history,
-    get_latest_streak,
-    get_total_steps,
-    get_total_sleep_time,
-    get_latest_streak_entry,
-    streak_row_exists_for_today,
-    get_last_walk_date,
-)
-from vitalx.vitalx import VitalXWalk, VitalXSleep, Weather
-from vitalx.exceptions import ValidationError, DatabaseError
-from tests.fixtures.sample_data import SAMPLE_WALK, SAMPLE_SLEEP, SAMPLE_WEATHER
-
 
 def test_insert_walk_then_get_walk_history_returns_it():
     """

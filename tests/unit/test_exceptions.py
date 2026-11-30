@@ -19,16 +19,6 @@ Exceptions to test:
 Suggested mocks: None needed - these are simple exception classes.
 """
 
-from vitalx.exceptions import (
-    VitalXError,
-    ValidationError,
-    DatabaseError,
-    CsvExportError,
-    CsvImportError,
-    DupeEntryPreventionError,
-    ReadSqlAsTextError,
-)
-
 
 def test_vitalx_error_base_can_be_raised_and_caught():
     """

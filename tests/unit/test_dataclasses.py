@@ -10,9 +10,6 @@ What to test:
 Suggested mocks: None needed - these are pure dataclasses.
 """
 
-from datetime import datetime
-from vitalx.vitalx import VitalXWalk, VitalXSleep, Weather
-
 
 def test_vitalx_walk_default_todays_date_is_now():
     """

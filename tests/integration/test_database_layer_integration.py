@@ -19,15 +19,6 @@ Suggested approach: These tests need a real test database. You can either:
 """
 
 import pytest
-from pathlib import Path
-from vitalx.dbutils import (
-    get_engine,
-    fetch_result,
-    execute_query,
-    load_sql_as_text,
-    create_schemas,
-)
-from vitalx.utils import CREATES_DBO, ANALYTICS_DBO
 
 
 @pytest.mark.integration

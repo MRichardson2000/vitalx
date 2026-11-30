@@ -20,17 +20,6 @@ Suggested mocks:
 - Mock os.path.getsize / os.remove for file verification and cleanup
 """
 
-import os
-from datetime import datetime, date
-from vitalx.pg_backup import (
-    format_sql_value,
-    perform_daily_pg_backup,
-    cleanup_old_pg_backups,
-    BACKUP_DIR,
-    EXPORT_QUERIES,
-)
-from vitalx.exceptions import DatabaseError
-
 
 def test_format_sql_value_none_returns_null():
     """
