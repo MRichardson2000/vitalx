@@ -53,7 +53,6 @@ def test_import_routine(monkeypatch, tmp_path):
     with test_engine.connect() as conn:
         result = conn.execute(text("select steps from vitalx_walk;")).fetchall()
         schema = conn.execute(text("pragma table_info(vitalx_walk;)")).fetchall()
-
         column_names = [row[1] for row in schema]
     assert len(result) == 2
     assert result[0][0] == 5000

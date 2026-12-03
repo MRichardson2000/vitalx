@@ -10,6 +10,9 @@ class VitalXWalk:
     walk_location: str | None = None
     todays_date: datetime = field(default_factory=datetime.now)
 
+    def __eq__(self, other):
+        return self.steps_walked == other.steps_walked
+
 
 @dataclass
 class VitalXSleep:
