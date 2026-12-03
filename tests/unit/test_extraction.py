@@ -1,56 +1,54 @@
-"""Unit tests for vitalx.extraction (CSV export functionality).
-
-What to test:
-- export_tables_to_spreadsheets exports all four tables to CSV files
-- Each CSV file is named correctly (<table>_<date>.csv)
-- CSV files contain the expected data (correct columns and rows)
-- cleanup_old_csvs deletes files older than retention_days
-- cleanup_old_csvs keeps files newer than retention_days
-- export_tables_to_spreadsheets calls cleanup_old_csvs after exporting
-- export_tables_to_spreadsheets raises CsvExportError when a CSV is empty/missing
-- TABLE_SQL_MAPPING maps the correct table names to SQL files
-
-Suggested mocks:
-- Mock vitalx.extraction.fetch_result to return sample rows
-- Mock vitalx.extraction.load_sql_as_text to return dummy SQL
-- Use tmp_path for EXPORTS_FOLDER to avoid writing real files
-- Monkeypatch os.path.exists / os.path.getsize / os.remove for file operations
-"""
+from vitalx.extraction import TABLE_SQL_MAPPING, export_tables_to_spreadsheets
+from vitalx.dbutils import fetch_result
+from vitalx.utils import SCHEMAS, EXPORTS_FOLDER
+from unittest.mock import MagicMock
+import re
 
 
 def test_table_sql_mapping_has_four_tables():
-    """
-    TABLE_SQL_MAPPING should contain entries for vitalx_walk, vitalx_sleep,
-    weather, and vitalx_streak.
-    Hint: assert len(TABLE_SQL_MAPPING) == 4 and check keys.
-    """
-    pass
+    """Both of these should be the same length - db tables and csv exports. so if it fails it's easy to spot why and fix"""
+    assert len(TABLE_SQL_MAPPING) == len(SCHEMAS)
 
 
 def test_export_tables_creates_csv_for_each_table(monkeypatch, tmp_path):
-    """
-    export_tables_to_spreadsheets should create one CSV per table in EXPORTS_FOLDER.
-    Hint: monkeypatch EXPORTS_FOLDER to tmp_path, mock fetch_result and
-    load_sql_as_text, then check that 4 CSV files were created.
-    """
-    pass
+    monkeypatch.setattr(EXPORTS_FOLDER, tmp_path)
+    mock_load_sql = MagicMock(return_value="select * from vitalx_walk")
+    monkeypatch.setattr("src.vitalx.extraction.load_sql_as_text", mock_load_sql)
+    mock_fetch_result = MagicMock()
+    monkeypatch.setattr("src.vitalx.extraction.fetch_result", mock_fetch_result)
+    export_tables_to_spreadsheets()
+    csv_files = list(tmp_path.glob("*.csv"))
+    assert len(csv_files) == len(TABLE_SQL_MAPPING)
+    assert len(csv_files) == len(SCHEMAS)
 
 
 def test_export_csv_filename_format(monkeypatch, tmp_path):
     """
-    CSV files should be named <table>_<YYYY-MM-DD>.csv.
-    Hint: check the filenames of created CSVs match this pattern.
+    regex establishes the pattern for the file name
+    glob searches the temp folder for files ending in .csv
+    we assert len > 0 otherwise raise a specific error
+    then for each file path we look for matches
     """
-    pass
+    monkeypatch.setattr(EXPORTS_FOLDER, tmp_path)
+    mock_fetch_result = MagicMock()
+    monkeypatch.setattr("src.vitalx.extraction.fetch_result", mock_fetch_result)
+    export_tables_to_spreadsheets()
+    pattern = r"^.+_\d{4}-\d{2}-\d{2}\.csv$"
+    csv_files = list(tmp_path.glob("*.csv"))
+    assert len(csv_files) > 0, "No CSV files were created"
+    for file_path in csv_files:
+        assert re.match(pattern, file_path.name), (
+            f"Filename '{file_path.name}' does not match pattern <table>_<YYYY-MM-DD>.csv"
+        )
 
 
 def test_export_csv_contains_expected_data(monkeypatch, tmp_path):
-    """
-    The contents of each CSV should match the data returned by fetch_result.
-    Hint: mock fetch_result to return known rows, then read the CSV back
-    and compare with pandas or csv module.
-    """
-    pass
+    mock_data = MagicMock()
+    monkeypatch.setattr("src.vitalx.extraction.fetch_result", lambda query: mock_data)
+    monkeypatch(EXPORTS_FOLDER, tmp_path)
+    csv_files = list(tmp_path.glob("*.csv"))
+    assert len(csv_files) > 0, "No CSV file was created"
+    # carry on from here
 
 
 def test_export_raises_csv_export_error_when_csv_empty(monkeypatch, tmp_path):

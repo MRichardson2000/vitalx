@@ -39,10 +39,7 @@ def test_fetch_result_returns_list_of_dicts(mock_db_engine):
     mock_conn.execute.return_value = mock_result
     # using the mock db engine in conftest
     mock_db_engine.begin.return_value.__enter__.return_value = mock_conn
-    # patch get_engine into the module so we can return our mock engine
-    result = fetch_result(
-        "I don't know if not putting a query here will break this so here is some text"
-    )
+    result = fetch_result("test query")
     assert isinstance(result, (list))
     assert all(isinstance(item, dict) for item in result)
 
