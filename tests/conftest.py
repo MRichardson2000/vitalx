@@ -7,13 +7,7 @@ directory and all subdirectories.
 
 import logging
 import pytest
-
-from vitalx.vitalx import VitalXWalk, VitalXSleep, Weather
-from tests.fixtures.sample_data import (
-    SAMPLE_WALK,
-    SAMPLE_SLEEP,
-    SAMPLE_WEATHER,
-)
+from unittest.mock import MagicMock
 
 
 @pytest.fixture(autouse=True)
@@ -24,24 +18,6 @@ def configure_test_logging(caplog):
     This is autouse=True so it applies to every test automatically.
     """
     caplog.set_level(logging.DEBUG)
-
-
-@pytest.fixture
-def sample_walk() -> VitalXWalk:
-    """Return a valid VitalXWalk instance."""
-    return SAMPLE_WALK
-
-
-@pytest.fixture
-def sample_sleep() -> VitalXSleep:
-    """Return a valid VitalXSleep instance."""
-    return SAMPLE_SLEEP
-
-
-@pytest.fixture
-def sample_weather() -> Weather:
-    """Return a valid Weather instance."""
-    return SAMPLE_WEATHER
 
 
 @pytest.fixture
@@ -110,3 +86,10 @@ def failing_fetch_result(monkeypatch):
         raise Exception("Database connection lost")
 
     monkeypatch.setattr("vitalx.service.fetch_result", fake_fetch_result)
+
+
+@pytest.fixture
+def mock_db_engine(monkeypatch):
+    mock_engine = MagicMock()
+    monkeypatch.setattr("src.vitalx.dbutils.get_engine", lambda: mock_engine)
+    return mock_engine

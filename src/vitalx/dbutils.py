@@ -3,7 +3,7 @@ from pathlib import Path
 import os
 import sqlalchemy as sa
 from typing import Any
-from .utils import CREATES_DBO, ANALYTICS_DBO
+from .utils import CREATES_DBO, ANALYTICS_DBO, SCHEMAS
 from vitalx.logger import get_logger
 from vitalx.exceptions import DatabaseError, ReadSqlAsTextError
 
@@ -79,18 +79,10 @@ def load_sql_as_text(path: Path, file_name: str) -> str:
 
 
 def create_schemas() -> None:
-    walk = load_sql_as_text(CREATES_DBO, "create_vitalx_walk_table.sql")
-    sleep = load_sql_as_text(CREATES_DBO, "create_vitalx_sleep_table.sql")
-    walk_streak = load_sql_as_text(CREATES_DBO, "create_vitalx_walk_streak_table.sql")
-    weather = load_sql_as_text(CREATES_DBO, "create_weather_table.sql")
-    print("# --- Creating Walk Table --- #")
-    execute_query(walk)
-    print("# --- Creating Sleep Table --- #")
-    execute_query(sleep)
-    print("# --- Creating Walk Streak Table --- #")
-    execute_query(walk_streak)
-    print("# --- Creating Weather Table --- #")
-    execute_query(weather)
+    for x in SCHEMAS:
+        print(f"# --- Creating {x} Table --- #")
+        sql = load_sql_as_text(CREATES_DBO, x)
+        execute_query(sql)
 
 
 def view_sql_as_text() -> None:

@@ -7,3 +7,9 @@ PROJECT_ROOT = (Path(__file__).parent.parent.parent).resolve()
 LOG_DIR = PROJECT_ROOT / "logs"
 LOG_FILE = LOG_DIR / "vitalx.log"
 EXPORTS_FOLDER = PROJECT_ROOT / "exports"
+SCHEMAS = [
+    "create_vitalx_walk_table.sql",
+    "create_vitalx_sleep_table.sql",
+    "create_vitalx_walk_streak_table.sql",
+    "create_weather_table.sql",
+]
