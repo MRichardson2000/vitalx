@@ -1,87 +1,83 @@
-"""Unit tests for vitalx.exceptions custom exception classes.
+from vitalx.exceptions import (
+    DatabaseError,
+    CsvExportError,
+    DupeEntryPreventionError,
+    CsvImportError,
+    ValidationError,
+    ReadSqlAsTextError,
+    VitalXError,
+)
+import pytest
 
-What to test:
-- Each exception class can be instantiated with a message
-- Each exception is a subclass of VitalXError (the base exception)
-- Each exception can be caught by catching VitalXError (polymorphic catching)
-- Each exception can be caught individually by its specific class
-- The str() representation of each exception returns the message
-
-Exceptions to test:
-- VitalXError (base)
-- ValidationError
-- DatabaseError
-- CsvExportError
-- CsvImportError
-- DupeEntryPreventionError
-- ReadSqlAsTextError
-
-Suggested mocks: None needed - these are simple exception classes.
+"""
+There is a lot of repetition going on below and I was unsure about if this was even necessary but after some research I have identified that this actually
+is useful for me because if I add more exceptions later and forget to inherit from VitalXError then my code will crash with an unhandles exception instead
+of logging a clean failure. It also makes sure that exceptions aren't forgotten about during a refactor. 
 """
 
 
 def test_vitalx_error_base_can_be_raised_and_caught():
-    """
-    VitalXError should be instantiable and catchable.
-    Hint: raise VitalXError("msg") and catch it, assert str(exc) == "msg".
-    """
-    pass
+    err = "Base Exception for all VitalX errors"
+    with pytest.raises(VitalXError) as exc_info:
+        raise VitalXError(err)
+    assert str(exc_info.value) == err
 
 
 def test_validation_error_is_subclass_of_vitalx_error():
-    """
-    ValidationError should inherit from VitalXError.
-    Hint: assert issubclass(ValidationError, VitalXError).
-    """
-    pass
+    assert issubclass(ValidationError, VitalXError)
 
 
 def test_database_error_is_subclass_of_vitalx_error():
-    """
-    DatabaseError should inherit from VitalXError.
-    """
-    pass
+    err = "Raised when underlying database operations fail"
+    with pytest.raises(DatabaseError) as exc_info:
+        raise DatabaseError(err)
+    assert str(exc_info.value) == err
+    assert issubclass(DatabaseError, VitalXError)
 
 
 def test_csv_export_error_is_subclass_of_vitalx_error():
-    """
-    CsvExportError should inherit from VitalXError.
-    """
-    pass
+    err = "Raised when underlying csv export operations fail"
+    with pytest.raises(CsvExportError) as exc_info:
+        raise CsvExportError(err)
+    assert str(exc_info.value) == err
+    assert issubclass(CsvExportError, VitalXError)
 
 
 def test_csv_import_error_is_subclass_of_vitalx_error():
-    """
-    CsvImportError should inherit from VitalXError.
-    """
-    pass
+    err = "Raised when underlying csv import operations fail"
+    with pytest.raises(CsvImportError) as exc_info:
+        raise CsvImportError(err)
+    assert str(exc_info.value) == err
+    assert issubclass(CsvImportError, VitalXError)
 
 
 def test_dupe_entry_prevention_error_is_subclass_of_vitalx_error():
-    """
-    DupeEntryPreventionError should inherit from VitalXError.
-    """
-    pass
+    err = "Raised when more than 1 entry is attempted to be written into the database in one day"
+    with pytest.raises(DupeEntryPreventionError) as exc_info:
+        raise DupeEntryPreventionError(err)
+    assert str(exc_info.value) == err
+    assert issubclass(DupeEntryPreventionError, VitalXError)
 
 
 def test_read_sql_as_text_error_is_subclass_of_vitalx_error():
-    """
-    ReadSqlAsTextError should inherit from VitalXError.
-    """
-    pass
+    err = "Raised when there is an issue reading a .sql file as text"
+    with pytest.raises(ReadSqlAsTextError) as exc_info:
+        raise ReadSqlAsTextError(err)
+    assert str(exc_info.value) == err
+    assert issubclass(ReadSqlAsTextError, VitalXError)
 
 
 def test_catching_base_catches_all_subclasses():
-    """
-    Catching VitalXError should catch any subclass exception.
-    Hint: raise ValidationError(...) and catch it as VitalXError.
-    """
-    pass
+    with pytest.raises(VitalXError):
+        raise ValidationError("Invalid")
 
 
 def test_exception_message_is_preserved():
-    """
-    The message passed to each exception should be accessible via str(exc).
-    Test at least two different exception types.
-    """
-    pass
+    validation_err = "Invalid Format"
+    db_err = "DB Error"
+    with pytest.raises(ValidationError) as exc_info1:
+        raise ValidationError(validation_err)
+    with pytest.raises(DatabaseError) as exc_info2:
+        raise DatabaseError(db_err)
+    assert str(exc_info1.value) == validation_err
+    assert str(exc_info2.value) == db_err

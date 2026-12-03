@@ -84,11 +84,6 @@ def test_load_sql_as_text_raises_on_missing_file():
 
 
 def test_create_schemas_executes_all_tables(monkeypatch):
-    """
-    create_schemas should load and execute all four CREATE TABLE SQL files.
-    Hint: mock load_sql_as_text and execute_query, then verify execute_query
-    was called 4 times (once per table).
-    """
     mock_load_sql = MagicMock(return_value="create table mock_table (...);")
     mock_execute = MagicMock()
     monkeypatch.setattr("src.vitalx.dbutils.load_sql_as_text", mock_load_sql)
