@@ -1,38 +1,44 @@
-"""Unit tests for api.openmeteo.weather_api (weather API integration).
-
-What to test:
-- get_weather_data returns a pandas DataFrame
-- The DataFrame has the expected columns (date, temperature_2m_min, etc.)
-- ensure_table_exists loads and executes the create_weather_table.sql
-- write_to_db calls ensure_table_exists, get_weather_data, and insert_weather
-- write_to_db raises ValueError when the API returns an empty DataFrame
-- write_to_db raises DatabaseError when insert_weather fails
-- Weather object is constructed with correctly formatted data from the DataFrame
-
-Suggested mocks:
-- Mock openmeteo_requests.Client and its weather_api method
-- Mock requests_cache.CachedSession
-- Mock retry_requests.retry
-- Mock vitalx.service.insert_weather
-- Mock vitalx.dbutils.load_sql_as_text and execute_query
-"""
+import pandas as pd
+from api.openmeteo.weather_api import get_weather_data
+import pytest
+from unittest.mock import MagicMock
+from vitalx.vitalx import Weather
+from datetime import datetime
+from dataclasses import fields
 
 
-def test_get_weather_data_returns_dataframe(monkeypatch):
+@pytest.fixture
+def sample_weather_data():
+    return Weather(
+        5,
+        10,
+        datetime(2026, 12, 4, 8, 27, 0),
+        datetime(2026, 12, 4, 18, 41, 0),
+        10,
+        0,
+        3,
+        datetime.now(),
+    )
+
+
+def test_get_weather_data_returns_dataframe(sample_weather_data):
+    mock_client = MagicMock()
+    mock_client.weather.return_value.get_weather_data.return_value = sample_weather_data
+    result = get_weather_data(mock_client)
+    assert isinstance(result, pd.DataFrame)
+
+
+def test_get_weather_data_has_expected_columns(sample_weather_data):
     """
-    get_weather_data() should return a pandas DataFrame.
-    Hint: mock the openmeteo client chain to return canned data, then
-    assert isinstance(result, pd.DataFrame).
+    The dataclass fields function will list all the attributes in the dataclass
+    We can then compare these to columns in the df
+    They should match.
     """
-    pass
-
-
-def test_get_weather_data_has_expected_columns(monkeypatch):
-    """
-    The returned DataFrame should have columns: date, temperature_2m_min,
-    temperature_2m_max, sunrise, sunset, daylight_duration, snowfall_sum, rain_sum.
-    """
-    pass
+    mock_client = MagicMock()
+    mock_client.weather.return_value.get_weather_data.return_value = sample_weather_data
+    result_df = get_weather_data(mock_client)
+    dataclass_columns = [f.name for f in fields(Weather)]
+    assert list(result_df.columns) == dataclass_columns
 
 
 def test_ensure_table_exists_executes_create_sql(monkeypatch):
