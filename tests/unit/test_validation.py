@@ -67,13 +67,13 @@ def test_validate_sleep_valid_passes(sample_sleep):
 def test_validate_sleep_none_hours_raises(sample_sleep):
     sample_sleep.hours_slept = None
     with pytest.raises(ValidationError):
-        validate_walk(sample_sleep)
+        validate_sleep(sample_sleep)
 
 
 def test_validate_sleep_none_minutes_raises(sample_sleep):
     sample_sleep.minutes_slept = None
     with pytest.raises(ValidationError):
-        validate_walk(sample_sleep)
+        validate_sleep(sample_sleep)
 
 
 def test_validate_sleep_zero_hours_passes(sample_sleep):
