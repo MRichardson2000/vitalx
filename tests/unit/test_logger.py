@@ -1,74 +1,54 @@
-"""Unit tests for vitalx.logger (logging setup).
-
-What to test:
-- get_logger returns a logging.Logger instance
-- setup_logging configures the root logger with console and file handlers
-- setup_logging creates the log directory if it doesn't exist
-- setup_logging uses a RotatingFileHandler with backupCount=3
-- Log messages are emitted at the correct level
-- Calling setup_logging multiple times doesn't duplicate handlers
-
-Suggested mocks:
-- Monkeypatch vitalx.logger.LOG_DIR to a temporary path
-- Use caplog fixture to capture log output
-- Mock logging.handlers.RotatingFileHandler to avoid writing real files
-"""
+from vitalx.logger import setup_logging, get_logger
+from vitalx.utils import LOG_DIR
+import logging
+from logging.handlers import RotatingFileHandler
 
 
 def test_get_logger_returns_logger():
-    """
-    get_logger(__name__) should return a logging.Logger instance.
-    Hint: assert isinstance(result, logging.Logger).
-    """
-    pass
+    result = get_logger(__name__)
+    assert isinstance(result, logging.Logger)
 
 
 def test_get_logger_name_matches_input():
-    """
-    The logger's name attribute should match the name passed to get_logger.
-    Hint: logger.name == "test_module" or similar.
-    """
-    pass
+    result = get_logger("test_module")
+    assert result.name == "test_module"
 
 
 def test_setup_logging_configures_root_logger():
-    """
-    setup_logging() should configure the root logger with handlers.
-    Hint: after calling setup_logging, check logging.getLogger().handlers
-    is not empty.
-    """
-    pass
+    setup_logging()
+    assert logging.getLogger().handlers
 
 
 def test_setup_logging_creates_log_directory(tmp_path, monkeypatch):
-    """
-    setup_logging should create LOG_DIR if it doesn't exist.
-    Hint: monkeypatch vitalx.logger.LOG_DIR to a non-existent path under tmp_path,
-    call setup_logging, then assert the directory exists.
-    """
-    pass
+    monkeypatch.setattr(LOG_DIR, tmp_path)
+    setup_logging()
+    assert tmp_path
 
 
 def test_setup_logging_adds_file_and_console_handlers():
-    """
-    After setup_logging, the root logger should have both a StreamHandler
-    (console) and a RotatingFileHandler (file).
-    Hint: check the types of handlers on the root logger.
-    """
-    pass
+    setup_logging()
+    handlers = logging.getLogger().handlers
+    has_stream = any(
+        isinstance(h, logging.StreamHandler) and not isinstance(h, RotatingFileHandler)
+        for h in handlers
+    )
+    has_rotating = any(isinstance(h, RotatingFileHandler) for h in handlers)
+    assert has_stream, "Stream not found"
+    assert has_rotating, "rotating file handlers not found"
 
 
 def test_setup_logging_does_not_duplicate_handlers():
-    """
-    Calling setup_logging twice should not add duplicate handlers.
-    Hint: call setup_logging() twice and check handler count stays the same.
-    """
-    pass
+    setup_logging()
+    handler_count_1 = len(logging.getLogger().handlers)
+    setup_logging()
+    handler_count_2 = len(logging.getLogger().handlers)
+    assert handler_count_1 == handler_count_2
 
 
 def test_log_message_emitted_at_info_level(caplog):
-    """
-    A logger should emit messages at INFO level and they should be capturable.
-    Hint: use get_logger, call logger.info(), then check caplog.records.
-    """
-    pass
+    msg = "This is a test"
+    logger = get_logger(__name__)
+    logger.info(msg)
+    assert len(caplog.records) == 1
+    assert caplog.records[0].message == msg
+    assert caplog.records[0].levelname == "INFO"
