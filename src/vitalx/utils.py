@@ -13,3 +13,10 @@ SCHEMAS = [
     "create_vitalx_walk_streak_table.sql",
     "create_weather_table.sql",
 ]
+DEFAULT_STATE = {
+    "id_count": 0,
+    "steps": 0,
+    "last_checked_date": None,
+    "last_todays_steps": 0,
+    "loop_times": 0,
+}

@@ -1,4 +1,5 @@
 from vitalx.service import get_todays_steps
+from vitalx.utils import DEFAULT_STATE
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -57,16 +58,10 @@ def load_state() -> dict[str, Any]:
         except json.JSONDecodeError:
             # Otherwise it will pass on the exception and a default state is set
             pass
-    default_state = {
-        "id_count": 0,
-        "steps": 0,
-        "last_checked_date": None,
-        "last_todays_steps": 0,
-        "loop_times": 0,
-    }
+
     # Then it uses the save state function below to save the default state to the json file if there is no state file.
-    save_state(default_state)
-    return default_state
+    save_state(DEFAULT_STATE)
+    return DEFAULT_STATE
 
 
 def save_state(state: dict[str, Any]) -> None:
