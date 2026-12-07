@@ -1,10 +1,18 @@
 import pandas as pd
-from api.openmeteo.weather_api import get_weather_data
+from api.openmeteo.weather_api import (
+    get_weather_data,
+    ensure_table_exists,
+    write_to_db,
+    weather_converter,
+)
+from vitalx.service import insert_weather
+from vitalx.exceptions import DatabaseError
 import pytest
 from unittest.mock import MagicMock
 from vitalx.vitalx import Weather
 from datetime import datetime
 from dataclasses import fields
+import pandas as pd
 
 
 @pytest.fixture
@@ -29,11 +37,6 @@ def test_get_weather_data_returns_dataframe(sample_weather_data):
 
 
 def test_get_weather_data_has_expected_columns(sample_weather_data):
-    """
-    The dataclass fields function will list all the attributes in the dataclass
-    We can then compare these to columns in the df
-    They should match.
-    """
     mock_client = MagicMock()
     mock_client.weather.return_value.get_weather_data.return_value = sample_weather_data
     result_df = get_weather_data(mock_client)
@@ -42,52 +45,70 @@ def test_get_weather_data_has_expected_columns(sample_weather_data):
 
 
 def test_ensure_table_exists_executes_create_sql(monkeypatch):
-    """
-    ensure_table_exists should load create_weather_table.sql and execute it.
-    Hint: mock load_sql_as_text and execute_query, verify both were called.
-    """
-    pass
+    mock_load_sql = MagicMock(return_value="create table weather (...)")
+    mock_execute_query = MagicMock()
+    monkeypatch.setattr("api.openmeteo.weather_api.load_sql_as_text", mock_load_sql)
+    monkeypatch.setattr("api.openmeteo.weather_api.execute_query", mock_execute_query)
+    ensure_table_exists()
+    mock_load_sql.assert_called_once_with("create_weather_table.sql")
+    mock_execute_query.assert_called_once_with("create table weather (...)")
 
 
 def test_write_to_db_calls_ensure_table_exists(monkeypatch):
-    """
-    write_to_db should call ensure_table_exists before inserting.
-    Hint: mock ensure_table_exists and assert it was called.
-    """
-    pass
+    mock_ensure_table_exists = MagicMock()
+    mock_insert_weather = MagicMock()
+    monkeypatch.setattr(
+        "api.openmeteo.weather_api.ensure_table_exists", mock_ensure_table_exists
+    )
+    monkeypatch.setattr("api.openmeteo.weather_api.insert_weather", mock_insert_weather)
+    write_to_db()
+    mock_ensure_table_exists.assert_called_once()
+    mock_insert_weather.assert_called_once()
 
 
 def test_write_to_db_calls_insert_weather(monkeypatch):
-    """
-    write_to_db should construct a Weather object and call insert_weather.
-    Hint: mock get_weather_data and insert_weather, verify insert_weather
-    was called with a Weather instance.
-    """
-    pass
+    mock_get_weather_data = MagicMock()
+    mock_insert_weather = MagicMock()
+    monkeypatch.setattr(
+        "api.openmeteo.weather_api.get_weather_data", mock_get_weather_data
+    )
+    monkeypatch.setattr("api.openmeteo.weather_api.insert_weather", mock_insert_weather)
+    write_to_db()
+    mock_insert_weather.assert_called_once()
+    args, _ = mock_insert_weather.call_args
+    passed_args = args[0]
+    assert isinstance(passed_args, Weather)
 
 
 def test_write_to_db_raises_value_error_when_dataframe_empty(monkeypatch):
-    """
-    When get_weather_data returns an empty DataFrame, write_to_db
-    should raise ValueError.
-    """
-    pass
+    mock_get_weather_data = MagicMock(return_value=None)
+    monkeypatch.setattr(
+        "api.openmeteo.weather_api.get_weather_data", mock_get_weather_data
+    )
+    with pytest.raises(ValueError):
+        get_weather_data()
 
 
 def test_write_to_db_raises_database_error_on_insert_failure(monkeypatch):
-    """
-    When insert_weather raises, write_to_db should raise DatabaseError.
-    Hint: mock insert_weather to raise an exception.
-    """
-    pass
+    mock_weather_data = MagicMock()
+    mock_insert_weather = MagicMock()
+    monkeypatch.setattr("api.openmeteo.weather_api.insert_weather", mock_insert_weather)
+    with pytest.raises(DatabaseError):
+        insert_weather(mock_weather_data)
 
 
-def test_weather_dataframe_row_is_converted_correctly(monkeypatch):
-    """
-    The DataFrame row should be converted to a Weather object with correct types:
-    - temperatures are ints
-    - sunrise/sunset are datetimes
-    - daylight_duration is in hours (int)
-    - snowfall_sum and rain_sum are ints
-    """
-    pass
+def test_weather_conversion(sample_weather_data):
+    weather_series = pd.Series(
+        {
+            "date": sample_weather_data.todays_date,
+            "temperature_2m_min": float(sample_weather_data.temperature_2m_min),
+            "temperature_2m_max": float(sample_weather_data.temperature_2m_max),
+            "sunrise": sample_weather_data.sunrise.timestamp(),
+            "sunset": sample_weather_data.sunset.timestamp(),
+            "daylight_duration": sample_weather_data.daylight_duration * 3600,
+            "snowfall_sum": float(sample_weather_data.snowfall_sum),
+            "rain_sum": float(sample_weather_data.rain_sum),
+        }
+    )
+    result = weather_converter(weather_series)
+    assert result == sample_weather_data

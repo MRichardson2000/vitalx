@@ -78,6 +78,19 @@ def ensure_table_exists() -> None:
     execute_query(weather_table)
 
 
+def weather_converter(row) -> Weather:
+    return Weather(
+        todays_date=pd.to_datetime(row["date"]).to_pydatetime(),
+        temperature_2m_min=int(round(row["temperature_2m_min"])),
+        temperature_2m_max=int(round(row["temperature_2m_max"])),
+        sunrise = pd.to_datetime(row["sunrise"], unit="s", utc=True).to_pydatetime(),
+        sunset = pd.to_datetime(row["sunset"], unit="s", utc=True).to_pydatetime(),
+        daylight_duration=int(round(row["daylight_duration"] / 3600)),
+        snowfall_sum=int(round(row["snowfall_sum"])),
+        rain_sum=int(round(row["rain_sum"])),
+    )
+
+
 def write_to_db() -> None:
     """
     Checks if the table exists, establishes the DataFrame, Formats the data,then tries to insert the weather into the database
@@ -90,19 +103,7 @@ def write_to_db() -> None:
         logger.warning("No weather data returned from API.")
         raise ValueError("No weather data returned from API.")
     row = df.iloc[0]
-    todays_date = pd.to_datetime(row["date"]).to_pydatetime()
-    sunrise = pd.to_datetime(row["sunrise"], unit="s", utc=True).to_pydatetime()
-    sunset = pd.to_datetime(row["sunset"], unit="s", utc=True).to_pydatetime()
-    weather_obj = Weather(
-        todays_date=todays_date,
-        temperature_2m_min=int(round(row["temperature_2m_min"])),
-        temperature_2m_max=int(round(row["temperature_2m_max"])),
-        sunrise=sunrise,
-        sunset=sunset,
-        daylight_duration=int(round(row["daylight_duration"] / 3600)),
-        snowfall_sum=int(round(row["snowfall_sum"])),
-        rain_sum=int(round(row["rain_sum"])),
-    )
+    weather_obj = weather_converter(row)
     try:
         insert_weather(weather_obj)
         logger.info("Successfully fetched and inserted weather data into DB.")
