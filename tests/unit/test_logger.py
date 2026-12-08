@@ -1,5 +1,4 @@
 from vitalx.logger import setup_logging, get_logger
-from vitalx.utils import LOG_DIR
 import logging
 from logging.handlers import RotatingFileHandler
 
@@ -20,7 +19,7 @@ def test_setup_logging_configures_root_logger():
 
 
 def test_setup_logging_creates_log_directory(tmp_path, monkeypatch):
-    monkeypatch.setattr(LOG_DIR, tmp_path)
+    monkeypatch.setattr("src.vitalx.logger.LOG_DIR", tmp_path)
     setup_logging()
     assert tmp_path
 

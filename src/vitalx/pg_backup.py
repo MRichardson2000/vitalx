@@ -7,12 +7,6 @@ from src.vitalx.utils import ANALYTICS_DBO
 from vitalx.logger import get_logger
 from src.vitalx.exceptions import DatabaseError
 
-###########################################################################
-# This is good enough for now, This will eventually be deleted as it
-# will be automated on a raspberry pi inside pg inside a docker container
-# I'm risk accepting that I don't fully understand what's happening below
-# but it works so for now it will do.
-###########################################################################
 
 logger = get_logger(__name__)
 
@@ -40,9 +34,14 @@ def format_sql_value(v: object) -> str:
     return f"'{escaped_str}'"
 
 
+def ensure_backup_dir_exists(folder: str = BACKUP_DIR) -> None:
+    if not os.path.exists(folder):
+        os.makedirs(folder, exist_ok=True)
+
+
 def perform_daily_pg_backup() -> None:
     """Daily pg backups with 7 day retention"""
-    os.makedirs(BACKUP_DIR, exist_ok=True)
+    ensure_backup_dir_exists()
     today_str = datetime.now().strftime("%Y-%m-%d")
     backup_path = os.path.join(BACKUP_DIR, f"vitalx_backup_{today_str}.sql.gz")
     logger.info("Starting daily database backup to %s...", backup_path)
@@ -77,17 +76,14 @@ def perform_daily_pg_backup() -> None:
         cleanup_old_pg_backups()
     except Exception as e:
         logger.error("Database backup failed: %s", e, exc_info=True)
-        if os.path.exists(backup_path):
-            os.remove(backup_path)
         raise DatabaseError(f"Database backup failed due to: {e}")
 
 
 def cleanup_old_pg_backups(retention_days: int = 7) -> None:
-    """Purges compressed backup files older than N days."""
-    now = datetime.now().timestamp()
+    """Purges compressed backup files older than n days."""
     retention_sec = retention_days * 86400
     for file_path in glob.glob(os.path.join(BACKUP_DIR, "*.sql.gz")):
-        if (now - os.path.getmtime(file_path)) > retention_sec:
+        if (datetime.now().timestamp() - os.path.getmtime(file_path)) > retention_sec:
             try:
                 os.remove(file_path)
                 logger.info("Deleted old database backup: %s", file_path)

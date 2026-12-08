@@ -1,7 +1,10 @@
-from vitalx.extraction import TABLE_SQL_MAPPING, export_tables_to_spreadsheets, cleanup_old_csvs
+from vitalx.extraction import (
+    TABLE_SQL_MAPPING,
+    export_tables_to_spreadsheets,
+    cleanup_old_csvs,
+)
 from vitalx.exceptions import CsvExportError
-from vitalx.dbutils import fetch_result
-from vitalx.utils import SCHEMAS, EXPORTS_FOLDER
+from vitalx.utils import SCHEMAS
 from unittest.mock import MagicMock
 import inspect
 import pytest
@@ -17,7 +20,7 @@ def test_table_sql_mapping_has_correct_n_tables():
 
 
 def test_export_tables_creates_csv_for_each_table(monkeypatch, tmp_path):
-    monkeypatch.setattr(EXPORTS_FOLDER, tmp_path)
+    monkeypatch.setattr("src.vitalx.extraction.EXPORTS_FOLDER", tmp_path)
     mock_load_sql = MagicMock(return_value="select * from vitalx_walk")
     monkeypatch.setattr("src.vitalx.extraction.load_sql_as_text", mock_load_sql)
     mock_fetch_result = MagicMock()
@@ -35,7 +38,7 @@ def test_export_csv_filename_format(monkeypatch, tmp_path):
     we assert len > 0 otherwise raise a specific error
     then for each file path we look for matches
     """
-    monkeypatch.setattr(EXPORTS_FOLDER, tmp_path)
+    monkeypatch.setattr("src.vitalx.extraction.EXPORTS_FOLDER", tmp_path)
     mock_fetch_result = MagicMock()
     monkeypatch.setattr("src.vitalx.extraction.fetch_result", mock_fetch_result)
     export_tables_to_spreadsheets()
@@ -51,18 +54,14 @@ def test_export_csv_filename_format(monkeypatch, tmp_path):
 def test_export_csv_contains_expected_data(monkeypatch, tmp_path):
     mock_fetch_result = MagicMock()
     monkeypatch.setattr("src.vitalx.extraction.fetch_result", mock_fetch_result)
-    monkeypatch(EXPORTS_FOLDER, tmp_path)
+    monkeypatch("src.vitalx.extractions.EXPORTS_FOLDER", tmp_path)
     export_tables_to_spreadsheets()
     csv_files = list(tmp_path.glob("*.csv"))
     assert len(csv_files) > 0, "No CSV file was created"
 
 
 def sample_sql():
-    return [
-        {
-            "col": "data"
-        }
-    ]
+    return [{"col": "data"}]
 
 
 def mock_to_csv(path, **kwargs):
@@ -80,6 +79,7 @@ def test_export_raises_csv_export_error_when_csv_empty(monkeypatch, tmp_path):
     with pytest.raises(CsvExportError):
         export_tables_to_spreadsheets()
 
+
 def test_cleanup_old_csvs_deletes_old_files(tmp_path, monkeypatch):
     monkeypatch.setattr("src.vitalx.extraction.EXPORTS_FOLDER", tmp_path)
     csv_file = tmp_path / "test_csv.csv"
@@ -87,7 +87,7 @@ def test_cleanup_old_csvs_deletes_old_files(tmp_path, monkeypatch):
     os.utime(csv_file, (retention_time, retention_time))
     cleanup_old_csvs()
     assert not csv_file
-    
+
 
 def test_cleanup_old_csvs_keeps_recent_files(tmp_path, monkeypatch):
     monkeypatch.setattr("src.vitalx.extraction.EXPORTS_FOLDER", tmp_path)
@@ -104,16 +104,13 @@ def test_cleanup_old_csvs_keeps_recent_files(tmp_path, monkeypatch):
     assert not csv_file_1
     assert csv_file_2
     assert csv_file_3
-    
 
 
 def test_cleanup_old_csvs_default_retention_is_seven_days(n: int = 7):
     """
     default retention is 7 so it should be set to 7 in the function
-    To make changes easier later on I've passed in n so I'll just 
+    To make changes easier later on I've passed in n so I'll just
     change the val in the func if needed
     """
     sig = inspect.signature(cleanup_old_csvs)
     assert sig.parameters["retention_days"].default == n
-
-
