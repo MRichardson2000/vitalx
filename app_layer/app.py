@@ -250,7 +250,8 @@ def location_pie():
             font_color=OFF_WHITE,
         )
         return fig
-    df = df.loc[(df.walk_location != "Work")]
+    # uncomment the below if I want to exclude work
+    # df = df.loc[(df.walk_location != "Work")]
     loc_counts = df["walk_location"].value_counts().head(5)
     fig.add_trace(
         go.Pie(
@@ -273,7 +274,7 @@ def location_pie():
         )
     )
     fig.update_layout(
-        title="Favourite Walk Locations - Excluding Work 😁",
+        title="Top Walk Locations",
         paper_bgcolor=CHARCOAL,
         plot_bgcolor=CHARCOAL,
         font_color=OFF_WHITE,
