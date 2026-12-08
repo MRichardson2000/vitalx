@@ -144,7 +144,7 @@ def test_skyrim_journey_loops_back_to_whiterun(mock_save, mock_load, mock_steps)
     }
     mock_load.return_value = state
     mock_steps.return_value = 7000
-    o, d, sr, l = skyrim_journey()
+    o, d, _, l = skyrim_journey()
     assert o == "whiterun"
     assert d == "falkreath"
     assert l == 5
@@ -202,7 +202,7 @@ def test_skyrm_cities_has_nine_entries():
 @patch("skyrim.load_state")
 @patch("skyrim.save_state")
 def test_skyrim_journey_origin_and_destination_are_strings(
-    ock_save, mock_load, mock_steps
+    mock_save, mock_load, mock_steps
 ):
     mock_steps.return_value = 5000
     mock_load.return_value = {"steps": 1000, "loop_times": 1}

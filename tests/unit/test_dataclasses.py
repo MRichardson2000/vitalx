@@ -122,10 +122,6 @@ def test_weather_id_defaults_to_none():
 
 
 def test_dataclasses_are_immutable_by_default():
-    """
-    Dataclasses are mutable by default unless frozen=True. Test that you CAN
-    modify fields after creation (documenting current behaviour).
-    """
     result = walk.steps_walked = 7000
     assert result == 7000
 

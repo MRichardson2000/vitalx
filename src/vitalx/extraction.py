@@ -19,23 +19,22 @@ TABLE_SQL_MAPPING = {
 }
 
 
-def export_tables_to_spreadsheets() -> None:
+def ensure_exports_folder_exists() -> None:
+    if not os.path.exists(EXPORTS_FOLDER):
+        os.makedirs(EXPORTS_FOLDER, exist_ok=True)
+
+
+def create_csvs() -> None:
     """
-    Exports database tables to timestamped CSV's and removes old CSV exports.
-    Retention is 7 days as per the csv's cleanup function
-    Raises:
-        VerificationError if the file name is missing or empty
-        CsvExportError for any export issues
+    Exports database tables to timestamped CSV's.
     """
     try:
-        os.makedirs(EXPORTS_FOLDER, exist_ok=True)
-        today_str = datetime.now().strftime("%Y-%m-%d")
         for prefix, (folder_path, file_name) in TABLE_SQL_MAPPING.items():
             logger.info("Reading SQL file: %s/%s", folder_path, file_name)
             sql = load_sql_as_text(folder_path, file_name)
             rows = fetch_result(sql)
             df = pd.DataFrame(rows)
-            filename = f"{prefix}_{today_str}.csv"
+            filename = f"{prefix}_{datetime.now().strftime('%Y-%m-%d')}.csv"
             output_path = os.path.join(EXPORTS_FOLDER, filename)
             df.to_csv(output_path, index=False)
             if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
@@ -44,10 +43,21 @@ def export_tables_to_spreadsheets() -> None:
                     f"Verification failed: {filename} is missing or empty."
                 )
             logger.info("Successfully exported %d rows to %s", len(df), output_path)
-        cleanup_old_csvs()
     except Exception as e:
         logger.error("Failed to export database tables: %s", e, exc_info=True)
         raise CsvExportError(f"Failed to export to CSV due to: {e}")
+
+
+def export_tables_to_spreadsheets() -> None:
+    """
+    ensures the exports folder exists
+    calls create_csvs function
+    Retention is 7 days as per the csv's cleanup function
+    then cleans up old csvs
+    """
+    ensure_exports_folder_exists()
+    create_csvs()
+    cleanup_old_csvs()
 
 
 def cleanup_old_csvs(retention_days: int = 7) -> None:
