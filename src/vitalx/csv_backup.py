@@ -19,15 +19,13 @@ TABLE_PREFIX_MAPPING = {
 }
 
 
-def check_exports_folder_exists(folder: Path = EXPORTS_FOLDER) -> bool:
+def ensure_exports_folder_exists(folder: Path = EXPORTS_FOLDER) -> None:
     """
     Safety net ensuring the export folder exists
+    Creates it if missing
     """
     if not os.path.exists(folder):
-        logger.warning("Exports folder not found at %s.", folder)
-        return False
-    logger.info("Exports folder found: %s", folder)
-    return True
+        os.makedirs(folder)
 
 
 def find_files(prefix: str, folder: Path = EXPORTS_FOLDER) -> str:
@@ -76,24 +74,22 @@ def import_spreadsheets_to_database(folder: Path = EXPORTS_FOLDER) -> None:
     drops the id column
     imports the sheets into the database
     """
-    if check_exports_folder_exists(folder) is True:
-        engine = get_engine()
-        try:
-            for table_name, prefix in TABLE_PREFIX_MAPPING.items():
-                latest_file = find_files(prefix, folder)
-                df = pd.read_csv(latest_file)
-                validate_df(df, latest_file)
-                df = drop_id_column(df)
-                with engine.begin() as conn:
-                    df.to_sql(table_name, conn, if_exists="append", index=False)
-                logger.info(
-                    "successfully imported %s rows into table: %s", len(df), table_name
-                )
-        except Exception as e:
-            logger.error(
-                "Failed to import CSV backups into database: %s", e, exc_info=True
+    ensure_exports_folder_exists()
+    engine = get_engine()
+    try:
+        for table_name, prefix in TABLE_PREFIX_MAPPING.items():
+            latest_file = find_files(prefix, folder)
+            df = pd.read_csv(latest_file)
+            validate_df(df, latest_file)
+            df = drop_id_column(df)
+            with engine.begin() as conn:
+                df.to_sql(table_name, conn, if_exists="append", index=False)
+            logger.info(
+                "successfully imported %s rows into table: %s", len(df), table_name
             )
-            raise CsvImportError(f"Failed to import from CSV due to: {e}")
+    except Exception as e:
+        logger.error("Failed to import CSV backups into database: %s", e, exc_info=True)
+        raise CsvImportError(f"Failed to import from CSV due to: {e}")
 
 
 def main() -> None:

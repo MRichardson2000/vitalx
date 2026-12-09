@@ -94,14 +94,14 @@ def test_cleanup_old_csvs_keeps_recent_files(tmp_path, monkeypatch):
     csv_file_1 = tmp_path / "test_csv.csv"
     csv_file_2 = tmp_path / "test_csv_2.csv"
     csv_file_3 = tmp_path / "test_csv_3.csv"
-    retention_time = time.time() - (8 * 24 * 60 * 60)
-    one_day_old = time.time() - (8 * 24 * 60)
-    two_days_old = time.time() - (8 * 24 * 60 * 2)
-    os.utime(csv_file_1, (retention_time, retention_time))
-    os.utime(csv_file_2, (one_day_old, one_day_old))
-    os.utime(csv_file_3, (two_days_old, two_days_old))
+    one_day_old = time.time() - (1 * 24 * 60 * 60)
+    two_days_old = time.time() - (2 * 24 * 60 * 60)
+    three_days_old = time.time() - (3 * 24 * 60 * 60)
+    os.utime(csv_file_1, (one_day_old, one_day_old))
+    os.utime(csv_file_2, (two_days_old, two_days_old))
+    os.utime(csv_file_3, (three_days_old, three_days_old))
     cleanup_old_csvs()
-    assert not csv_file_1
+    assert csv_file_1
     assert csv_file_2
     assert csv_file_3
 

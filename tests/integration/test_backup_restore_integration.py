@@ -5,10 +5,17 @@ from src.vitalx.extraction import (
     export_tables_to_spreadsheets,
     cleanup_old_csvs,
 )
+from src.vitalx.dbutils import fetch_result
+from src.vitalx.exceptions import DatabaseError
 from sqlalchemy import create_engine, text
-from src.vitalx.pg_backup import perform_daily_pg_backup
+from src.vitalx.pg_backup import perform_daily_pg_backup, cleanup_old_pg_backups
 from src.vitalx.csv_backup import import_spreadsheets_to_database
+from unittest.mock import MagicMock
+import pytest
+from datetime import datetime
 import gzip
+import os
+import time
 
 
 sample_walk_sql_data = [
@@ -81,35 +88,47 @@ def test_pg_backup_creates_valid_gz_file(monkeypatch, tmp_path):
 
 
 def test_cleanup_old_csvs_removes_files_older_than_seven_days(tmp_path, monkeypatch):
-    """
-    CSV files older than 7 days should be deleted by cleanup_old_csvs.
-    Hint: create CSV files with mtime 8+ days ago, call cleanup_old_csvs,
-    verify they're gone.
-    """
-    pass
+    monkeypatch.setattr("src.vitalx.extraction.EXPORTS_FOLDER", tmp_path)
+    csv_1 = tmp_path / "test_csv_1.csv"
+    csv_2 = tmp_path / "test_csv_2.csv"
+    csv_3 = tmp_path / "test_csv_3.csv"
+    six_days_old = time.time() - (8 * 24 * 60 * 60)
+    eight_days_old = time.time() - (9 * 24 * 60 * 60)
+    nine_days_old = time.time() - (10 * 24 * 60 * 60)
+    os.utime(csv_1, (six_days_old, six_days_old))
+    os.utime(csv_2, (eight_days_old, eight_days_old))
+    os.utime(csv_3, (nine_days_old, nine_days_old))
+    cleanup_old_csvs()
+    assert not csv_1
+    assert not csv_2
+    assert not csv_3
 
 
 def test_cleanup_old_pg_backups_removes_files_older_than_seven_days(
     tmp_path, monkeypatch
 ):
-    """
-    .sql.gz backup files older than 7 days should be deleted.
-    Hint: similar to test_cleanup_old_csvs but for pg backups.
-    """
-    pass
+    monkeypatch.setattr("src.vitalx.pg_backup.BACKUP_DIR", tmp_path)
+    gz_file = tmp_path / "test.sql.gz"
+    eight_days_old = time.time() - (8 * 24 * 60 * 60)
+    os.utime(gz_file, (eight_days_old, eight_days_old))
+    cleanup_old_pg_backups()
+    assert not gz_file
 
 
-def test_export_raises_on_database_failure(monkeypatch, tmp_path):
-    """
-    If fetch_result raises during export, CsvExportError should be raised.
-    Hint: mock fetch_result to raise an exception.
-    """
-    pass
-
-
-def test_import_raises_on_missing_folder(monkeypatch):
-    """
-    If EXPORTS_FOLDER doesn't exist, import_spreadsheets_to_database
-    should raise FileNotFoundError.
-    """
-    pass
+def test_export_raises_on_database_failure(mock_db_engine):
+    mock_result = MagicMock()
+    mock_result.mappings.return_value.all.return_value = [
+        {
+            "id": 1,
+            "steps_walked": 7500,
+            "calories_burnt": 352,
+            "miles_walked": 6.2,
+            "walk_location": "mock_location",
+            "todays_date": datetime.now().date(),
+        }
+    ]
+    mock_conn = MagicMock()
+    mock_conn.execute.return_value = mock_result
+    mock_db_engine.begin.return_value.__enter__.return_value = mock_conn
+    with pytest.raises(DatabaseError):
+        fetch_result("")
