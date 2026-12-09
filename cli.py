@@ -3,9 +3,9 @@
 
 # """
 # Need to update readme with usage instructions once it's finished but boiler plate will be something like this
-# python -m vitals.cli --help
-# python -m vitals.cli summary --days 14
-# python -m vitals.cli log-walk 5000 -d 3.5
+# python -m vitalx.cli --help
+# python -m vitalx.cli summary --days 14
+# python -m vitalx.cli log-walk 5000 -d 3.5
 # """
 
 

@@ -1,7 +1,4 @@
 from src.vitalx.extraction import (
-    TABLE_SQL_MAPPING,
-    ensure_exports_folder_exists,
-    create_csvs,
     export_tables_to_spreadsheets,
     cleanup_old_csvs,
 )

@@ -1,7 +1,6 @@
 import os
 from vitalx.csv_backup import (
     import_spreadsheets_to_database,
-    check_exports_folder_exists,
     validate_df,
     drop_id_column,
     find_files,
@@ -10,11 +9,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, text
 import pandas as pd
-
-
-def test_check_folder_exists():
-    result = check_exports_folder_exists(Path("no_folder_test"))
-    assert not result
 
 
 def test_find_files(tmp_path):
