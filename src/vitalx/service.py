@@ -455,6 +455,41 @@ def did_log_walk_today(
         raise DatabaseError(f"Failed to check daily walk status due to: {e}")
 
 
+def get_last_seven_days_walk_data(
+    file_path: Path = ANALYTICS_DBO,
+    file_name: str = "get_last_seven_days_walk_data.sql",
+) -> list[dict[str, Any]]:
+    """
+    Returns last 7 days data from the walk table
+
+    Args:
+
+        file_path is managed in utils - dbo/analytics:
+
+        file_name is get_daily_walk_status.sql
+
+    Returns:
+
+        list[dict[str, Any]]
+
+    Raises:
+
+        DatabaseError for any database issues
+    """
+    sql = load_sql_as_text(file_path, file_name)
+    try:
+        rows = fetch_result(sql)
+        logger.debug("Successfully retrieved last seven days of walk data")
+        return rows
+    except Exception as e:
+        logger.error(
+            "Failed to retrieve last seven days of walk data: %s", e, exc_info=True
+        )
+        raise DatabaseError(
+            f"Failed to retrieve last seven days of walk data due to: {e}"
+        )
+
+
 ######################################################################
 # Streak System
 ######################################################################
@@ -697,3 +732,11 @@ def did_log_sleep_today(
     except Exception as e:
         logger.error("Failed to check daily sleep status: %s", e, exc_info=True)
         raise DatabaseError(f"Failed to check daily sleep status due to: {e}")
+
+
+def main() -> None:
+    print(get_last_seven_days_walk_data())
+
+
+if __name__ == "__main__":
+    main()
