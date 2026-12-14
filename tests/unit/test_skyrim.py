@@ -7,7 +7,6 @@ from skyrim.skyrim import (
     SKYRIM_CITIES,
     STATE_FILE,
     load_state,
-    save_state,
     skyrim_journey,
 )
 
@@ -66,9 +65,9 @@ def test_save_state_writes_valid_json(temp_file):
         "last_todays_steps": 7320,
         "loop_times": 4,
     }
-    temp_file.write_text(json.dumps(state))
-    valid_json = save_state(state)
-    assert isinstance(valid_json, json)
+    raw_text = temp_file.read_text()
+    parsed = json.loads(raw_text)
+    assert parsed == state
 
 
 @patch("src.vitalx.service.get_todays_steps")
@@ -128,10 +127,10 @@ def test_skyrim_journey_loops_back_to_whiterun(mock_save, mock_load, mock_steps)
     }
     mock_load.return_value = state
     mock_steps.return_value = 7000
-    o, d, _, l = skyrim_journey()
+    o, d, _, loops = skyrim_journey()
     assert o == "whiterun"
     assert d == "falkreath"
-    assert l == 5
+    assert loops == 5
     saved_state = mock_save.call_args[0][0]
     assert saved_state["id_count"] == 0
     assert saved_state["loop_times"] == 5

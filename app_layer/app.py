@@ -54,6 +54,19 @@ app = Dash(__name__, prevent_initial_callbacks=False, suppress_callback_exceptio
 server = app.server
 
 
+def _daily_quote():
+    """Return the daily quote, degrading gracefully if the quote service fails.
+
+    The quote is rendered when the layout is built, so a failing quote
+    service must never prevent the dashboard from loading.
+    """
+    try:
+        return get_random_quote()
+    except Exception as e:
+        logger.error("Failed to load daily quote: %s", e, exc_info=True)
+        return "One step at a time, the Dragonborn walks onward."
+
+
 # Gothic colour palette
 CRIMSON = "#B22222"
 CRIMSON_GLOW = "#FF4D4D"
@@ -250,8 +263,6 @@ def location_pie():
             font_color=OFF_WHITE,
         )
         return fig
-    # uncomment the below if I want to exclude work
-    # df = df.loc[(df.walk_location != "Work")]
     loc_counts = df["walk_location"].value_counts().head(5)
     fig.add_trace(
         go.Pie(
@@ -284,6 +295,24 @@ def location_pie():
         legend=dict(font=dict(color=OFF_WHITE), bgcolor=CHARCOAL, bordercolor=DARK_RED),
     )
     return fig
+
+
+def _safe_call(func, default):
+    """Call a service-layer function, returning ``default`` on any failure.
+
+    Keeps the dashboard resilient when the backend service layer is
+    temporarily unavailable; failures are logged instead of crashing the UI.
+    """
+    try:
+        return func()
+    except Exception as e:
+        logger.error(
+            "Service call %s failed: %s",
+            getattr(func, "__name__", func),
+            e,
+            exc_info=True,
+        )
+        return default
 
 
 def stat_card(icon, label, value, value_class="", card_class=""):
@@ -341,7 +370,7 @@ def create_layout():
                             html.Div(
                                 id="daily-quote",
                                 className="quote",
-                                children=f'"{get_random_quote()}"',
+                                children=f'"{_daily_quote()}"',
                             ),
                         ],
                     ),
@@ -652,30 +681,12 @@ def refresh_stats(_):
     service layer and resets the walk/sleep output message class names so
     transient status messages do not persist.
     """
-    try:
-        total_steps = get_total_steps()
-    except Exception:
-        total_steps = 0
-    try:
-        total_calories = get_total_calories_burnt()
-    except Exception:
-        total_calories = 0
-    try:
-        total_miles = get_total_miles_walked()
-    except Exception:
-        total_miles = "0.0"
-    try:
-        sleep_hours, sleep_minutes = get_total_sleep_time()
-    except Exception:
-        sleep_hours, sleep_minutes = 0, 0
-    try:
-        streak = get_latest_streak()
-    except Exception:
-        streak = 0
-    try:
-        days = get_total_days()
-    except Exception:
-        days = 0
+    total_steps = _safe_call(get_total_steps, 0)
+    total_calories = _safe_call(get_total_calories_burnt, 0)
+    total_miles = _safe_call(get_total_miles_walked, "0.0")
+    sleep_hours, sleep_minutes = _safe_call(get_total_sleep_time, (0, 0))
+    streak = _safe_call(get_latest_streak, 0)
+    days = _safe_call(get_total_days, 0)
 
     stats = [
         stat_card("👟", "Total Steps Walked", f"{total_steps:,}", "crimson"),
@@ -688,19 +699,10 @@ def refresh_stats(_):
         stat_card("🌅", "Total Interaction Days", f"{days} days", "crimson"),
     ]
 
-    try:
-        walked_today = did_log_walk_today()
-    except Exception:
-        walked_today = False
-    try:
-        slept_today = did_log_sleep_today()
-    except Exception:
-        slept_today = False
+    walked_today = _safe_call(did_log_walk_today, False)
+    slept_today = _safe_call(did_log_sleep_today, False)
 
-    try:
-        todays_steps = get_todays_steps()
-    except Exception:
-        todays_steps = 0
+    todays_steps = _safe_call(get_todays_steps, 0)
 
     # Compute yesterday's steps from walk history for the "not logged yet" state
     yesterdays_steps = 0
@@ -714,19 +716,12 @@ def refresh_stats(_):
     except Exception:
         yesterdays_steps = 0
 
-    try:
-        fatigue = did_sleep_eight_hours_last_night()
-    except Exception:
-        fatigue = None
+    fatigue = _safe_call(did_sleep_eight_hours_last_night, None)
 
     # Determine whether any sleep data exists at all, so we can tell the
     # difference between "no sleep data has ever been logged" and "sleep data
     # exists but the fatigue check failed (e.g. missing backend SQL file)."
-    has_sleep_data = False
-    try:
-        has_sleep_data = len(get_sleep_history()) > 0
-    except Exception:
-        has_sleep_data = False
+    has_sleep_data = _safe_call(lambda: len(get_sleep_history()) > 0, False)
 
     if walked_today:
         walk_status = f"Logged Today — {todays_steps:,} steps"

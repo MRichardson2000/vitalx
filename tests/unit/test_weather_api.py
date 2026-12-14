@@ -12,7 +12,6 @@ from unittest.mock import MagicMock
 from vitalx.vitalx import Weather
 from datetime import datetime
 from dataclasses import fields
-import pandas as pd
 
 
 @pytest.fixture

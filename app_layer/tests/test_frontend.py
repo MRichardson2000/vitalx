@@ -7,8 +7,9 @@ sys.path.insert(
     0, str(Path(__file__).parent.parent.parent)
 )  # project root: makes app_layer importable
 
+import pandas as pd
 from unittest.mock import patch
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app_layer.app import (
     weekly_steps_chart,
@@ -25,6 +26,8 @@ from app_layer.app import (
     update_history,
     update_date,
     update_quote,
+    update_weather,
+    update_skyrim,
 )
 from vitalx.exceptions import ValidationError, DatabaseError
 
@@ -574,3 +577,239 @@ class TestRefreshStatsFatigue:
         stats, status, *_ignored = refresh_stats(0)
         sleep_card = status[1]
         assert "No sleep data" in str(sleep_card.children)
+
+
+class TestCreateLayout:
+    """Test the assembled dashboard layout wires up the expected components."""
+
+    @staticmethod
+    def _collect_ids(node, ids):
+        """Recursively collect component ids from a layout tree."""
+        if hasattr(node, "id") and getattr(node, "id") is not None:
+            ids.add(node.id)
+        children = getattr(node, "children", None)
+        if children is None:
+            return
+        if isinstance(children, list):
+            for child in children:
+                TestCreateLayout._collect_ids(child, ids)
+        else:
+            TestCreateLayout._collect_ids(children, ids)
+
+    def test_layout_contains_expected_component_ids(self):
+        layout = create_layout()
+        assert layout.className == "container"
+        ids = set()
+        self._collect_ids(layout, ids)
+        expected = {
+            "current-date",
+            "daily-quote",
+            "stat-grid",
+            "status-grid",
+            "walk-location",
+            "walk-steps",
+            "walk-calories",
+            "walk-miles",
+            "submit-walk",
+            "walk-output",
+            "sleep-hours",
+            "sleep-minutes",
+            "sleep-quality-store",
+            "submit-sleep",
+            "sleep-output",
+            "weather-display",
+            "skyrim-display",
+            "refresh-interval",
+            "weekly-steps-chart",
+            "monthly-sleep-chart",
+            "sleep-quality-pie",
+            "location-pie",
+            "history-table",
+            "toast-container",
+        }
+        assert expected.issubset(ids)
+
+
+class TestQuoteResilience:
+    """The layout must build even if the quote service is down."""
+
+    @patch(
+        "app_layer.app.get_random_quote", side_effect=Exception("quote service down")
+    )
+    def test_create_layout_survives_quote_service_failure(self, mock_quote):
+        layout = create_layout()
+        assert layout is not None
+        assert layout.className == "container"
+
+
+class TestUpdateWeather:
+    """Test the weather widget callback."""
+
+    @patch("app_layer.app.get_weather_data")
+    def test_update_weather_renders_details(self, mock_weather):
+        mock_weather.return_value = pd.DataFrame(
+            [
+                {
+                    "date": "2026-12-14",
+                    "temperature_2m_min": 1.5,
+                    "temperature_2m_max": 9.4,
+                    "sunrise": int(datetime(2026, 12, 14, 7, 30).timestamp()),
+                    "sunset": int(datetime(2026, 12, 14, 15, 45).timestamp()),
+                    "rain_sum": 2.0,
+                    "snowfall_sum": 0.0,
+                }
+            ]
+        )
+        result = update_weather(0)
+        html_str = str(result)
+        assert "14 Dec" in html_str
+        assert "2\u00b0C / 9\u00b0C" in html_str
+        assert "Rainfall" in html_str
+
+    @patch("app_layer.app.get_weather_data", return_value=pd.DataFrame())
+    def test_update_weather_no_data(self, mock_weather):
+        assert update_weather(0) == "No weather data available."
+
+    @patch("app_layer.app.get_weather_data", side_effect=Exception("api down"))
+    def test_update_weather_error(self, mock_weather):
+        assert "Could not load weather" in update_weather(0)
+
+
+class TestUpdateSkyrim:
+    """Test the Skyrim journey widget callback."""
+
+    @patch("app_layer.app.skyrim_journey")
+    def test_update_skyrim_renders_route(self, mock_journey):
+        mock_journey.return_value = ("Whiterun", "Solitude", 12_500, 2)
+        result = update_skyrim(0, 0)
+        html_str = str(result)
+        assert "From Whiterun to Solitude" in html_str
+        assert "Steps remaining: 12,500" in html_str
+        assert "Loops: 2" in html_str
+
+    @patch("app_layer.app.skyrim_journey", side_effect=Exception("journey failed"))
+    def test_update_skyrim_error(self, mock_journey):
+        assert "Could not load journey" in update_skyrim(0, 0)
+
+
+class TestRefreshStatsYesterdaysSteps:
+    """The not-logged-yet walk status should show yesterday's steps."""
+
+    @patch("app_layer.app.get_total_steps", return_value=0)
+    @patch("app_layer.app.get_total_calories_burnt", return_value=0)
+    @patch("app_layer.app.get_total_miles_walked", return_value="0.0")
+    @patch("app_layer.app.get_total_sleep_time", return_value=(0, 0))
+    @patch("app_layer.app.get_latest_streak", return_value=0)
+    @patch("app_layer.app.get_total_days", return_value=0)
+    @patch("app_layer.app.did_log_walk_today", return_value=False)
+    @patch("app_layer.app.did_log_sleep_today", return_value=False)
+    @patch("app_layer.app.get_todays_steps", return_value=0)
+    @patch("app_layer.app.did_sleep_eight_hours_last_night", return_value=None)
+    @patch("app_layer.app.get_sleep_history", return_value=[])
+    def test_refresh_stats_shows_yesterdays_steps(
+        self,
+        mock_steps,
+        mock_calories,
+        mock_miles,
+        mock_sleep_time,
+        mock_streak,
+        mock_total_days,
+        mock_walked_today,
+        mock_slept_today,
+        mock_todays_steps,
+        mock_fatigue,
+        mock_sleep_history,
+    ):
+        yesterday = (datetime.now().date() - timedelta(days=1)).isoformat()
+        with patch(
+            "app_layer.app.get_walk_history",
+            return_value=[
+                {
+                    "todays_date": yesterday,
+                    "steps_walked": 4_000,
+                    "walk_location": "Park",
+                }
+            ],
+        ):
+            stats, status, *_ignored = refresh_stats(0)
+        status_html = str(status[0])
+        assert "Not Logged Yet" in status_html
+        assert "Yesterday's Steps: 4,000" in status_html
+
+
+class TestStatCardClasses:
+    """Test stat card class name combinations."""
+
+    def test_stat_card_default_classes(self):
+        assert stat_card("👟", "Steps", "1", "", "").className == "stat-card"
+
+    def test_stat_card_with_value_and_card_classes(self):
+        assert (
+            stat_card("🔥", "Streak", "5 days", "crimson", "streak-active").className
+            == "stat-card streak-active"
+        )
+        assert stat_card("🌙", "Sleep", "7h 0m", "green", "").className == "stat-card"
+        assert (
+            stat_card("🌙", "Sleep", "7h 0m", "green", "stacked").className
+            == "stat-card stacked"
+        )
+
+
+class TestSleepQualityPieValues:
+    """Test the sleep quality pie with uniform good/bad histories."""
+
+    @patch("app_layer.app.get_sleep_history")
+    def test_pie_all_good_sleep(self, mock_history):
+        today = datetime.now()
+        mock_history.return_value = [
+            {
+                "todays_date": today,
+                "hours_slept": 8,
+                "minutes_slept": 0,
+                "good_sleep": True,
+            },
+            {
+                "todays_date": today,
+                "hours_slept": 7,
+                "minutes_slept": 30,
+                "good_sleep": True,
+            },
+        ]
+        fig = sleep_quality_pie()
+        assert list(fig.data[0].values) == [2, 0]
+
+    @patch("app_layer.app.get_sleep_history")
+    def test_pie_all_bad_sleep(self, mock_history):
+        today = datetime.now()
+        mock_history.return_value = [
+            {
+                "todays_date": today,
+                "hours_slept": 4,
+                "minutes_slept": 0,
+                "good_sleep": False,
+            },
+        ]
+        fig = sleep_quality_pie()
+        assert list(fig.data[0].values) == [0, 1]
+
+
+class TestLocationPieEmpty:
+    @patch("app_layer.app.get_walk_history", return_value=[])
+    def test_location_pie_empty_history(self, mock_history):
+        fig = location_pie()
+        assert fig is not None
+        assert hasattr(fig, "data")
+
+
+class TestMain:
+    def test_main_runs_app_on_configured_host_and_port(self, monkeypatch):
+        from app_layer import app as app_module
+
+        calls = []
+        monkeypatch.setattr(
+            app_module.app,
+            "run",
+            lambda host, port, debug: calls.append((host, port, debug)),
+        )
+        app_module.main()
+        assert calls == [("0.0.0.0", 8050, True)]
