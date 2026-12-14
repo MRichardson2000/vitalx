@@ -91,8 +91,11 @@ def test_write_to_db_raises_value_error_when_dataframe_empty(monkeypatch):
 
 def test_write_to_db_raises_database_error_on_insert_failure(monkeypatch):
     mock_weather_data = MagicMock()
-    mock_insert_weather = MagicMock()
-    monkeypatch.setattr("api.openmeteo.weather_api.insert_weather", mock_insert_weather)
+
+    def failing_execute_query(sql, params):
+        raise Exception("connection lost")
+
+    monkeypatch.setattr("vitalx.service.execute_query", failing_execute_query)
     with pytest.raises(DatabaseError):
         insert_weather(mock_weather_data)
 

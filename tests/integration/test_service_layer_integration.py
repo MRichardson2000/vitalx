@@ -1,160 +1,240 @@
-"""Integration tests for the VitalX service layer.
-
-These tests verify that service functions work correctly together.
-Unlike unit tests, these may use a real (test) database or test doubles
-that more closely resemble production behavior.
-
-What to test:
-- insert_walk then get_walk_history returns the inserted walk
-- insert_sleep then get_sleep_history returns the inserted sleep
-- insert_weather then get_all_weather_data returns the inserted weather
-- update_streak correctly increments streak on consecutive days
-- update_streak resets to 1 when there's a gap in days
-- get_latest_streak returns the most recent streak value
-- Full walk flow: validate → insert → update_streak → get_latest_streak
-- Full sleep flow: validate → insert → get_total_sleep_time
-
-Suggested approach: Use a test database (Docker Postgres) or mock at the
-dbutils level while testing service-level orchestration.
-"""
+from datetime import datetime, timedelta
+from unittest.mock import MagicMock
+import pytest
+from vitalx.service import (
+    get_latest_streak,
+    get_sleep_history,
+    get_total_sleep_time,
+    get_walk_history,
+    insert_sleep,
+    insert_walk,
+    insert_weather,
+    update_streak,
+    validate_streak,
+)
+from vitalx.exceptions import DatabaseError, ValidationError
+from vitalx.vitalx import VitalXSleep, VitalXWalk, Weather
 
 
-def test_insert_walk_then_get_walk_history_returns_it():
-    """
-    Insert a walk, then fetch walk history - the inserted walk should appear.
-    Hint: insert_walk(SAMPLE_WALK), then get_walk_history(), assert the
-    returned list contains a walk with matching steps/location/date.
-    """
-    pass
+SAMPLE_WALK = VitalXWalk(
+    steps_walked=7500,
+    calories_burnt=350,
+    miles_walked=5.2,
+    walk_location="test_location",
+    todays_date=datetime.now(),
+)
+
+SAMPLE_SLEEP = VitalXSleep(
+    hours_slept=8,
+    minutes_slept=30,
+    good_sleep=True,
+    todays_date=datetime.now(),
+)
+
+SAMPLE_WEATHER = Weather(
+    temperature_2m_min=10,
+    temperature_2m_max=20,
+    sunrise=datetime(2026, 8, 28, 4, 57, 0),
+    sunset=datetime(2026, 8, 28, 19, 34, 0),
+    daylight_duration=53820,
+    snowfall_sum=0,
+    rain_sum=0,
+    todays_date=datetime.now(),
+)
 
 
-def test_insert_sleep_then_get_sleep_history_returns_it():
-    """
-    Insert sleep, then fetch sleep history - the inserted sleep should appear.
-    Hint: insert_sleep(SAMPLE_SLEEP), then get_sleep_history(), assert
-    the returned list contains matching sleep data.
-    """
-    pass
+@pytest.fixture
+def mock_execute_query(monkeypatch):
+    return MagicMock()
 
 
-def test_insert_weather_then_get_weather_returns_it():
-    """
-    Insert weather, then fetch weather history - the inserted weather should appear.
-    Hint: insert_weather(SAMPLE_WEATHER), then fetch weather via the
-    appropriate service/get function.
-    """
-    pass
+@pytest.fixture
+def mock_fetch_result(monkeypatch):
+    state = {"return_value": []}
+
+    def fake_fetch_result(query):
+        return state["return_value"]
+
+    monkeypatch.setattr("vitalx.service.fetch_result", fake_fetch_result)
+    return state
 
 
-def test_update_streak_increments_on_consecutive_days(monkeypatch):
-    """
-    If yesterday had a streak and today a walk is logged, streak should increment.
-    Hint: mock get_last_walk_date=today, streak_row_exists_for_today=False,
-    get_latest_streak_entry=(5, yesterday), then call update_streak() and
-    verify the inserted streak is 6.
-    """
-    pass
+def test_insert_walk_then_get_walk_history_returns_it(
+    monkeypatch, mock_execute_query, mock_fetch_result
+):
+    monkeypatch.setattr("vitalx.service.execute_query", mock_execute_query)
+    insert_walk(SAMPLE_WALK)
+    mock_execute_query.assert_called_once()
+    _, params = mock_execute_query.call_args
+    assert params["steps_walked"] == SAMPLE_WALK.steps_walked
+    assert params["walk_location"] == SAMPLE_WALK.walk_location
+
+    mock_fetch_result["return_value"] = [
+        {
+            "steps_walked": SAMPLE_WALK.steps_walked,
+            "calories_burnt": SAMPLE_WALK.calories_burnt,
+            "miles_walked": SAMPLE_WALK.miles_walked,
+            "walk_location": SAMPLE_WALK.walk_location,
+            "todays_date": SAMPLE_WALK.todays_date,
+        }
+    ]
+    history = get_walk_history()
+    assert len(history) == 1
+    assert history[0]["steps_walked"] == SAMPLE_WALK.steps_walked
+    assert history[0]["walk_location"] == SAMPLE_WALK.walk_location
 
 
-def test_update_streak_resets_when_gap_in_days(monkeypatch):
-    """
-    If the last streak was more than 1 day ago, the streak should reset to 1.
-    Hint: mock get_last_walk_date=today, streak_row_exists_for_today=False,
-    get_latest_streak_entry=(5, two_days_ago), then call update_streak()
-    and verify the inserted streak is 1.
-    """
-    pass
+def test_insert_sleep_then_get_sleep_history_returns_it(
+    monkeypatch, mock_execute_query, mock_fetch_result
+):
+    monkeypatch.setattr("vitalx.service.execute_query", mock_execute_query)
+    insert_sleep(SAMPLE_SLEEP)
+    mock_execute_query.assert_called_once()
+    _, params = mock_execute_query.call_args
+    assert params["hours_slept"] == SAMPLE_SLEEP.hours_slept
+    assert params["minutes_slept"] == SAMPLE_SLEEP.minutes_slept
+    assert params["good_sleep"] == SAMPLE_SLEEP.good_sleep
+
+    mock_fetch_result["return_value"] = [
+        {
+            "hours_slept": SAMPLE_SLEEP.hours_slept,
+            "minutes_slept": SAMPLE_SLEEP.minutes_slept,
+            "good_sleep": SAMPLE_SLEEP.good_sleep,
+            "todays_date": SAMPLE_SLEEP.todays_date,
+        }
+    ]
+    history = get_sleep_history()
+    assert len(history) == 1
+    assert history[0]["hours_slept"] == SAMPLE_SLEEP.hours_slept
 
 
-def test_update_streak_no_op_when_streak_exists_today(monkeypatch):
-    """
-    If a streak row already exists for today, update_streak should do nothing.
-    Hint: mock streak_row_exists_for_today=True, call update_streak(),
-    verify execute_query was NOT called for streak insert.
-    """
-    pass
+def test_insert_weather_then_get_weather_returns_it(monkeypatch, mock_execute_query):
+    monkeypatch.setattr("vitalx.service.execute_query", mock_execute_query)
+    insert_weather(SAMPLE_WEATHER)
+    mock_execute_query.assert_called_once()
+    _, params = mock_execute_query.call_args
+    assert params["temperature_2m_min"] == SAMPLE_WEATHER.temperature_2m_min
+    assert params["temperature_2m_max"] == SAMPLE_WEATHER.temperature_2m_max
+    assert params["todays_date"] == SAMPLE_WEATHER.todays_date
 
 
-def test_update_streak_no_op_when_no_walk_today(monkeypatch):
-    """
-    If no walk was logged today (last_walk_date != today), update_streak
-    should exit early without inserting.
-    Hint: mock get_last_walk_date=yesterday, call update_streak(),
-    verify no streak insert happened.
-    """
-    pass
+def test_update_streak_increments_on_consecutive_days(monkeypatch, mock_execute_query):
+    monkeypatch.setattr("vitalx.service.execute_query", mock_execute_query)
+    today = datetime.now().date()
+    yesterday = today - timedelta(days=1)
+    monkeypatch.setattr("vitalx.service.get_last_walk_date", lambda: today)
+    monkeypatch.setattr("vitalx.service.streak_row_exists_for_today", lambda: False)
+    monkeypatch.setattr(
+        "vitalx.service.get_latest_streak_entry", lambda: (5, yesterday)
+    )
+    update_streak()
+    _, params = mock_execute_query.call_args
+    assert params["streak"] == 6
 
 
-def test_get_latest_streak_returns_streak_value():
-    """
-    get_latest_streak() should return the streak integer from the latest entry.
-    Hint: mock get_latest_streak_entry to return (10, some_date),
-    then assert get_latest_streak() == 10.
-    """
-    pass
+def test_update_streak_resets_when_gap_in_days(monkeypatch, mock_execute_query):
+    monkeypatch.setattr("vitalx.service.execute_query", mock_execute_query)
+    today = datetime.now().date()
+    two_days_ago = today - timedelta(days=2)
+    monkeypatch.setattr("vitalx.service.get_last_walk_date", lambda: today)
+    monkeypatch.setattr("vitalx.service.streak_row_exists_for_today", lambda: False)
+    monkeypatch.setattr(
+        "vitalx.service.get_latest_streak_entry", lambda: (5, two_days_ago)
+    )
+    update_streak()
+    _, params = mock_execute_query.call_args
+    assert params["streak"] == 1
 
 
-def test_get_latest_streak_returns_one_when_no_entries():
-    """
-    When there are no streak entries, get_latest_streak() should return 1.
-    Hint: mock get_latest_streak_entry to return None or empty,
-    then assert get_latest_streak() == 1.
-    """
-    pass
+def test_update_streak_no_op_when_streak_exists_today(monkeypatch, mock_execute_query):
+    monkeypatch.setattr("vitalx.service.execute_query", mock_execute_query)
+    monkeypatch.setattr(
+        "vitalx.service.get_last_walk_date", lambda: datetime.now().date()
+    )
+    monkeypatch.setattr("vitalx.service.streak_row_exists_for_today", lambda: True)
+    update_streak()
+    mock_execute_query.assert_not_called()
+
+
+def test_update_streak_no_op_when_no_walk_today(monkeypatch, mock_execute_query):
+    monkeypatch.setattr("vitalx.service.execute_query", mock_execute_query)
+    yesterday = datetime.now().date() - timedelta(days=1)
+    monkeypatch.setattr("vitalx.service.get_last_walk_date", lambda: yesterday)
+    update_streak()
+    mock_execute_query.assert_not_called()
+
+
+def test_get_latest_streak_returns_streak_value(monkeypatch):
+    monkeypatch.setattr(
+        "vitalx.service.get_latest_streak_entry", lambda: (10, datetime.now().date())
+    )
+    assert get_latest_streak() == 10
+
+
+def test_get_latest_streak_returns_one_when_no_entries(monkeypatch):
+    monkeypatch.setattr("vitalx.service.get_latest_streak_entry", lambda: None)
+    assert get_latest_streak() == 1
 
 
 def test_validate_streak_above_threshold_returns_true():
-    """
-    validate_streak(steps_walked=7000, required_steps=6000) should return True.
-    """
-    pass
+    assert validate_streak(steps_walked=7000, required_steps=6000) is True
 
 
 def test_validate_streak_below_threshold_returns_false():
-    """
-    validate_streak(steps_walked=5000, required_steps=6000) should return False.
-    """
-    pass
+    assert validate_streak(steps_walked=5000, required_steps=6000) is False
 
 
 def test_validate_streak_exactly_threshold_returns_true():
-    """
-    validate_streak(steps_walked=6000, required_steps=6000) should return True
-    (>= comparison).
-    """
-    pass
+    assert validate_streak(steps_walked=6000, required_steps=6000) is True
 
 
-def test_full_walk_flow_integration():
-    """
-    Test the complete walk flow: validate → insert → update_streak → get_latest_streak.
-    This simulates what happens when a user submits a walk through the UI.
-    Hint: Use mocks at the dbutils level to avoid needing a real database.
-    """
-    pass
+def test_full_walk_flow_integration(monkeypatch, mock_execute_query, mock_fetch_result):
+    monkeypatch.setattr("vitalx.service.execute_query", mock_execute_query)
+    today = datetime.now().date()
+    yesterday = today - timedelta(days=1)
+    assert validate_streak(SAMPLE_WALK.steps_walked) is True
+    insert_walk(SAMPLE_WALK)
+    _, params = mock_execute_query.call_args
+    assert params["steps_walked"] == SAMPLE_WALK.steps_walked
+    monkeypatch.setattr("vitalx.service.get_last_walk_date", lambda: today)
+    monkeypatch.setattr("vitalx.service.streak_row_exists_for_today", lambda: False)
+    monkeypatch.setattr(
+        "vitalx.service.get_latest_streak_entry", lambda: (5, yesterday)
+    )
+    update_streak()
+    _, params = mock_execute_query.call_args
+    assert params["streak"] == 6
+    monkeypatch.setattr("vitalx.service.get_latest_streak_entry", lambda: (6, today))
+    assert get_latest_streak() == 6
 
 
-def test_full_sleep_flow_integration():
-    """
-    Test the complete sleep flow: validate → insert → get_total_sleep_time.
-    Hint: Insert a sleep record, then verify get_total_sleep_time reflects it.
-    """
-    pass
+def test_full_sleep_flow_integration(
+    monkeypatch, mock_execute_query, mock_fetch_result
+):
+    monkeypatch.setattr("vitalx.service.execute_query", mock_execute_query)
+    insert_sleep(SAMPLE_SLEEP)
+    _, params = mock_execute_query.call_args
+    assert params["hours_slept"] == SAMPLE_SLEEP.hours_slept
+    assert params["minutes_slept"] == SAMPLE_SLEEP.minutes_slept
+    mock_fetch_result["return_value"] = [{"total_hours": 8, "total_minutes": 30}]
+    assert get_total_sleep_time() == (8, 30)
 
 
 def test_insert_walk_validation_error_propagates():
-    """
-    insert_walk with invalid data should raise ValidationError before
-    attempting any database insert.
-    Hint: create a VitalXWalk with steps_walked=0, call insert_walk,
-    assert pytest.raises(ValidationError).
-    """
-    pass
+    bad_walk = VitalXWalk(
+        steps_walked=0,
+        calories_burnt=100,
+        miles_walked=1.0,
+        walk_location="test",
+    )
+    with pytest.raises(ValidationError):
+        insert_walk(bad_walk)
 
 
-def test_insert_walk_database_error_propagates():
-    """
-    insert_walk with valid data but a failing database should raise DatabaseError.
-    Hint: mock execute_query to raise, call insert_walk, assert pytest.raises(DatabaseError).
-    """
-    pass
+def test_insert_walk_database_error_propagates(monkeypatch):
+    monkeypatch.setattr(
+        "vitalx.service.execute_query",
+        MagicMock(side_effect=Exception("connection lost")),
+    )
+    with pytest.raises(DatabaseError):
+        insert_walk(SAMPLE_WALK)

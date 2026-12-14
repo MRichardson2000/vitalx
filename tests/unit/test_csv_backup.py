@@ -5,7 +5,6 @@ from vitalx.csv_backup import (
     drop_id_column,
     find_files,
 )
-from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, text
 import pandas as pd

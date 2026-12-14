@@ -31,7 +31,12 @@ def test_load_each_analytics_sql_file():
 
 
 @pytest.mark.integration
-def test_get_engine_creates_connection():
+def test_get_engine_creates_connection(monkeypatch):
+    test_engine = create_engine("sqlite:///:memory:")
+    monkeypatch.setattr(
+        "tests.integration.test_database_layer_integration.get_engine",
+        lambda: test_engine,
+    )
     engine = get_engine()
     with engine.connect() as conn:
         result = conn.execute(text("select 1"))

@@ -21,6 +21,7 @@ def temp_file(tmp_path, monkeypatch):
 
 def test_load_state_returns_default_when_file_missing(temp_file):
     state = load_state()
+    temp_file.write_text(json.dumps(state))
     assert state == {
         "id_count": 0,
         "steps": 0,
@@ -91,23 +92,6 @@ def test_skyrim_journey_returns_tuple_of_four(mock_save, mock_load, mock_steps):
     assert isinstance(journey[1], str)
     assert isinstance(journey[2], int)
     assert isinstance(journey[3], int)
-
-
-# Below is how I did this initially but it's an integration test not a unit test.
-# keeping this for now as I may need for the integrations. i'll remove later
-# get_total_steps = 1000
-# state = {
-#     "id_count": 3,
-#     "steps": 3000,
-#     "last_checked_date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-#     "last_todays_steps": get_total_steps,
-#     "loop_times": 4,
-# }
-# temp_file.write_text(json.dumps(state))
-# save_state(state)
-# journey = skyrim_journey()
-# assert isinstance(journey, tuple)
-# assert journey == ("solitude", "morthal", 21000, 4)
 
 
 @patch("skyrim.load_state")

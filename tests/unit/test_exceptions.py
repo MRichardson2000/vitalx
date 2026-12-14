@@ -9,12 +9,6 @@ from vitalx.exceptions import (
 )
 import pytest
 
-"""
-There is a lot of repetition going on below and I was unsure about if this was even necessary but after some research I have identified that this actually
-is useful for me because if I add more exceptions later and forget to inherit from VitalXError then my code will crash with an unhandles exception instead
-of logging a clean failure. It also makes sure that exceptions aren't forgotten about during a refactor. 
-"""
-
 
 def test_vitalx_error_base_can_be_raised_and_caught():
     err = "Base Exception for all VitalX errors"
