@@ -87,8 +87,14 @@ def _walk_history_df():
     """Load walk history into a DataFrame indexed by date.
 
     Returns an empty DataFrame with the expected columns when no rows exist.
+    If the service layer raises an error, logs it and returns an empty
+    DataFrame so the charts degrade gracefully instead of crashing.
     """
-    rows = get_walk_history()
+    try:
+        rows = get_walk_history()
+    except Exception as e:
+        logger.error("Failed to load walk history: %s", e, exc_info=True)
+        return pd.DataFrame(columns=["todays_date", "steps_walked", "walk_location"])
     if not rows:
         return pd.DataFrame(columns=["todays_date", "steps_walked", "walk_location"])
     df = pd.DataFrame(rows)
@@ -263,6 +269,8 @@ def location_pie():
             font_color=OFF_WHITE,
         )
         return fig
+    # Exclude "Work" locations per the documented intent of this chart.
+    df = df[df["walk_location"].str.strip().str.lower() != "work"]
     loc_counts = df["walk_location"].value_counts().head(5)
     fig.add_trace(
         go.Pie(

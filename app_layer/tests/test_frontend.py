@@ -28,6 +28,10 @@ from app_layer.app import (
     update_quote,
     update_weather,
     update_skyrim,
+    update_weekly_chart,
+    update_monthly_chart,
+    update_sleep_pie,
+    update_location_pie,
 )
 from vitalx.exceptions import ValidationError, DatabaseError
 
@@ -470,6 +474,41 @@ class TestChartEdgeCases:
         ]
         fig = location_pie()
         assert fig is not None
+        # Work locations must be excluded from the chart
+        assert "Work" not in fig.data[0].labels
+        assert "Park" in fig.data[0].labels
+
+    @patch("app_layer.app.get_walk_history")
+    def test_location_pie_excludes_work_case_insensitive(self, mock_walk_history):
+        """Work locations in any casing must be excluded."""
+        mock_walk_history.return_value = [
+            {
+                "todays_date": datetime.now(),
+                "steps_walked": 7500,
+                "walk_location": "work",
+            },
+            {
+                "todays_date": datetime.now(),
+                "steps_walked": 7500,
+                "walk_location": "WORK",
+            },
+            {
+                "todays_date": datetime.now(),
+                "steps_walked": 7500,
+                "walk_location": "  Work  ",
+            },
+            {
+                "todays_date": datetime.now(),
+                "steps_walked": 7500,
+                "walk_location": "Park",
+            },
+        ]
+        fig = location_pie()
+        assert fig is not None
+        assert "Work" not in fig.data[0].labels
+        assert "work" not in fig.data[0].labels
+        assert "WORK" not in fig.data[0].labels
+        assert "Park" in fig.data[0].labels
 
 
 class TestSleepHistoryDF:
@@ -813,3 +852,150 @@ class TestMain:
         )
         app_module.main()
         assert calls == [("0.0.0.0", 8050, True)]
+
+
+class TestChartEmptyData:
+    """Test chart helpers degrade gracefully with no data."""
+
+    @patch("app_layer.app.get_walk_history", return_value=[])
+    def test_weekly_steps_chart_empty_history(self, mock_history):
+        fig = weekly_steps_chart()
+        assert fig is not None
+        assert hasattr(fig, "data")
+        assert "No walk data yet" in fig.layout.title.text
+
+    @patch("app_layer.app.get_sleep_history", return_value=[])
+    def test_monthly_sleep_chart_empty_history(self, mock_history):
+        fig = monthly_sleep_chart()
+        assert fig is not None
+        assert hasattr(fig, "data")
+        assert "No sleep data yet" in fig.layout.title.text
+
+    @patch("app_layer.app.get_sleep_history", return_value=[])
+    def test_sleep_quality_pie_empty_history(self, mock_history):
+        fig = sleep_quality_pie()
+        assert fig is not None
+        assert hasattr(fig, "data")
+        assert "No sleep data yet" in fig.layout.title.text
+
+
+class TestWalkHistoryDF:
+    """Test _walk_history_df resilience against service-layer failures."""
+
+    @patch(
+        "app_layer.app.get_walk_history", side_effect=Exception("db connection lost")
+    )
+    def test_walk_history_df_handles_db_error(self, mock_history):
+        """When get_walk_history raises, _walk_history_df returns empty DF instead of crashing."""
+        from app_layer import app as app_module
+
+        df = app_module._walk_history_df()
+        assert df.empty
+        assert list(df.columns) == ["todays_date", "steps_walked", "walk_location"]
+
+    @patch("app_layer.app.get_walk_history", return_value=[])
+    def test_walk_history_df_empty_when_no_rows(self, mock_history):
+        """When get_walk_history returns [], _walk_history_df returns empty DF."""
+        from app_layer import app as app_module
+
+        df = app_module._walk_history_df()
+        assert df.empty
+        assert list(df.columns) == ["todays_date", "steps_walked", "walk_location"]
+
+
+class TestRefreshStatsWalkHistoryError:
+    """Test refresh_stats resilience when walk history fetch fails."""
+
+    @patch("app_layer.app.get_total_steps", return_value=0)
+    @patch("app_layer.app.get_total_calories_burnt", return_value=0)
+    @patch("app_layer.app.get_total_miles_walked", return_value="0.0")
+    @patch("app_layer.app.get_total_sleep_time", return_value=(0, 0))
+    @patch("app_layer.app.get_latest_streak", return_value=0)
+    @patch("app_layer.app.get_total_days", return_value=0)
+    @patch("app_layer.app.did_log_walk_today", return_value=False)
+    @patch("app_layer.app.did_log_sleep_today", return_value=False)
+    @patch("app_layer.app.get_todays_steps", return_value=0)
+    @patch("app_layer.app.did_sleep_eight_hours_last_night", return_value=None)
+    @patch("app_layer.app.get_sleep_history", return_value=[])
+    @patch("app_layer.app.get_walk_history", side_effect=Exception("db down"))
+    def test_refresh_stats_walk_history_error_degrades_gracefully(
+        self,
+        mock_walk_history,
+        mock_sleep_history,
+        mock_fatigue,
+        mock_todays_steps,
+        mock_slept_today,
+        mock_walked_today,
+        mock_total_days,
+        mock_streak,
+        mock_sleep_time,
+        mock_miles,
+        mock_calories,
+        mock_steps,
+    ):
+        """When get_walk_history raises, refresh_stats still returns valid output."""
+        stats, status, walk_msg, sleep_msg, walk_cls, sleep_cls = refresh_stats(0)
+        assert len(stats) == 6
+        assert len(status) == 2
+        assert walk_msg == ""
+        assert sleep_msg == ""
+        assert walk_cls == "output-message"
+        assert sleep_cls == "output-message"
+
+
+class TestSubmitWalkBackupFailure:
+    """Test walk submission continues when backup/export steps fail."""
+
+    @patch("app_layer.app.did_log_walk_today", return_value=False)
+    @patch("app_layer.app.insert_walk")
+    @patch("app_layer.app.validate_walk")
+    @patch("app_layer.app.validate_streak", return_value=True)
+    @patch("app_layer.app.update_streak")
+    @patch(
+        "app_layer.app.export_tables_to_spreadsheets",
+        side_effect=Exception("export failed"),
+    )
+    @patch("app_layer.app.perform_daily_pg_backup")
+    def test_submit_walk_export_failure_does_not_crash(
+        self,
+        mock_backup,
+        mock_export,
+        mock_update_streak,
+        mock_validate_streak,
+        mock_validate_walk,
+        mock_insert_walk,
+        mock_did_log,
+    ):
+        msg, *_ignored, cls = submit_walk(1, "Park", "7500", "300", "4.2")
+        assert "Walk recorded! Streak maintained" in msg
+        assert cls == "output-message visible success"
+        mock_insert_walk.assert_called_once()
+        mock_update_streak.assert_called_once()
+
+
+class TestChartUpdateCallbacks:
+    """Test the chart update callbacks return figures."""
+
+    @patch("app_layer.app.weekly_steps_chart")
+    def test_update_weekly_chart(self, mock_chart):
+        mock_chart.return_value = "figure"
+        result = update_weekly_chart(0)
+        assert result == "figure"
+
+    @patch("app_layer.app.monthly_sleep_chart")
+    def test_update_monthly_chart(self, mock_chart):
+        mock_chart.return_value = "figure"
+        result = update_monthly_chart(0)
+        assert result == "figure"
+
+    @patch("app_layer.app.sleep_quality_pie")
+    def test_update_sleep_pie(self, mock_chart):
+        mock_chart.return_value = "figure"
+        result = update_sleep_pie(0)
+        assert result == "figure"
+
+    @patch("app_layer.app.location_pie")
+    def test_update_location_pie(self, mock_chart):
+        mock_chart.return_value = "figure"
+        result = update_location_pie(0)
+        assert result == "figure"
