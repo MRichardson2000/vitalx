@@ -100,6 +100,35 @@ The weather API (openmeteo) is set to run on an infinite loop. But this - on con
       done"
 
 
+## CLI
+
+VitalX ships with a terminal CLI so you can log your daily data and view your
+stats without opening the browser. Install it once with uv pip install -e 
+and then run commands via the vitalx command.
+
+### Log a walk
+
+vitalx log-walk 8200 310 --miles 4.2 --location "Lund Park"
+The entry is validated before it's saved 
+
+### Log sleep
+
+vitalx log-sleep 7 30 --good-sleep
+Use --bad-sleep if it wasn't a good night.
+
+### View your summary
+vitalx summary
+
+### View recent walk data
+vitalx walk-summary
+Use --days to change the window, e.g. vitalx walk-summary --days 14
+
+### Check today's status
+
+vitalx status
+
+Run vitalx --help for the full list of commands and options.
+
 ## Notes
 This has been designed to enter 2 entries only per day. I enter my sleep details in a morning and my walk details in an evening. Once I enter my walk details, it takes automated backups. If I were to walk via 3 different locations in one day (unlikely), I would pick the most exciting and record this one. 
 

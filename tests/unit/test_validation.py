@@ -16,7 +16,7 @@ def sample_sleep() -> VitalXSleep:
 
 def test_validate_walk_positive_values_passes(sample_walk):
     assert sample_walk is not None
-    assert sample_walk["steps"] > 0
+    assert sample_walk.steps_walked > 0
 
 
 def test_validate_walk_zero_steps_raises(sample_walk):

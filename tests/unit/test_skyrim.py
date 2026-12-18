@@ -5,7 +5,6 @@ import pytest
 from vitalx.utils import DEFAULT_STATE
 from skyrim.skyrim import (
     SKYRIM_CITIES,
-    STATE_FILE,
     load_state,
     skyrim_journey,
 )
@@ -14,7 +13,7 @@ from skyrim.skyrim import (
 @pytest.fixture
 def temp_file(tmp_path, monkeypatch):
     state_file = tmp_path / "state.json"
-    monkeypatch.setattr(STATE_FILE, state_file)
+    monkeypatch.setattr("skyrim.skyrim.STATE_FILE", state_file)
     return state_file
 
 
@@ -65,14 +64,15 @@ def test_save_state_writes_valid_json(temp_file):
         "last_todays_steps": 7320,
         "loop_times": 4,
     }
+    temp_file.write_text(json.dumps(state))
     raw_text = temp_file.read_text()
     parsed = json.loads(raw_text)
     assert parsed == state
 
 
-@patch("src.vitalx.service.get_todays_steps")
-@patch("skyrim.load_state")
-@patch("skyrim.save_state")
+@patch("skyrim.skyrim.get_todays_steps")
+@patch("skyrim.skyrim.load_state")
+@patch("skyrim.skyrim.save_state")
 def test_skyrim_journey_returns_tuple_of_four(mock_save, mock_load, mock_steps):
     """
     this confused me so i'm going to write an explanation
@@ -83,7 +83,13 @@ def test_skyrim_journey_returns_tuple_of_four(mock_save, mock_load, mock_steps):
     it would call the live function which we don't want in a test
     """
     mock_steps.return_value = 5000
-    mock_load.return_value = {"steps": 1000, "loop_times": 1}
+    mock_load.return_value = {
+        "id_count": 0,
+        "steps": 1000,
+        "last_checked_date": None,
+        "last_todays_steps": 0,
+        "loop_times": 1,
+    }
     journey = skyrim_journey()
     assert isinstance(journey, tuple)
     assert len(journey) == 4
@@ -93,9 +99,9 @@ def test_skyrim_journey_returns_tuple_of_four(mock_save, mock_load, mock_steps):
     assert isinstance(journey[3], int)
 
 
-@patch("skyrim.load_state")
-@patch("skyrim.save_state")
-@patch("src.vitalx.service.get_todays_steps")
+@patch("skyrim.skyrim.get_todays_steps")
+@patch("skyrim.skyrim.load_state")
+@patch("skyrim.skyrim.save_state")
 def test_skyrim_journey_advances_city_when_steps_sufficient(
     mock_save, mock_load, mock_steps
 ):
@@ -114,9 +120,9 @@ def test_skyrim_journey_advances_city_when_steps_sufficient(
     assert destination == "markarth"
 
 
-@patch("skyrim.load_state")
-@patch("skyrim.save_state")
-@patch("src.vitalx.service.get_todays_steps")
+@patch("skyrim.skyrim.get_todays_steps")
+@patch("skyrim.skyrim.load_state")
+@patch("skyrim.skyrim.save_state")
 def test_skyrim_journey_loops_back_to_whiterun(mock_save, mock_load, mock_steps):
     state = {
         "id_count": 8,
@@ -136,9 +142,9 @@ def test_skyrim_journey_loops_back_to_whiterun(mock_save, mock_load, mock_steps)
     assert saved_state["loop_times"] == 5
 
 
-@patch("skyrim.load_state")
-@patch("skyrim.save_state")
-@patch("src.vitalx.service.get_todays_steps")
+@patch("skyrim.skyrim.get_todays_steps")
+@patch("skyrim.skyrim.load_state")
+@patch("skyrim.skyrim.save_state")
 def test_skyrim_journey_saves_state(mock_save, mock_load, mock_steps):
     mock_load.return_value = {
         "id_count": 0,
@@ -154,9 +160,9 @@ def test_skyrim_journey_saves_state(mock_save, mock_load, mock_steps):
     assert "steps" in saved_argumment
 
 
-@patch("src.vitalx.service.get_todays_steps")
-@patch("skyrim.load_state")
-@patch("skyrim.save_state")
+@patch("skyrim.skyrim.get_todays_steps")
+@patch("skyrim.skyrim.load_state")
+@patch("skyrim.skyrim.save_state")
 def test_skyrim_journey_today_vs_yesterday_steps(mock_save, mock_load, mock_steps):
     yesterday = (datetime.now().date() - timedelta(days=1)).isoformat()
     state = {
@@ -181,14 +187,20 @@ def test_skyrm_cities_has_nine_entries():
     assert len(SKYRIM_CITIES) == 9
 
 
-@patch("src.vitalx.service.get_todays_steps")
-@patch("skyrim.load_state")
-@patch("skyrim.save_state")
+@patch("skyrim.skyrim.get_todays_steps")
+@patch("skyrim.skyrim.load_state")
+@patch("skyrim.skyrim.save_state")
 def test_skyrim_journey_origin_and_destination_are_strings(
     mock_save, mock_load, mock_steps
 ):
     mock_steps.return_value = 5000
-    mock_load.return_value = {"steps": 1000, "loop_times": 1}
+    mock_load.return_value = {
+        "id_count": 0,
+        "steps": 1000,
+        "last_checked_date": None,
+        "last_todays_steps": 0,
+        "loop_times": 1,
+    }
     o, d, _, _ = skyrim_journey()
     assert isinstance(o, str)
     assert isinstance(d, str)

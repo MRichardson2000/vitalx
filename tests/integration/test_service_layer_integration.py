@@ -65,7 +65,7 @@ def test_insert_walk_then_get_walk_history_returns_it(
     monkeypatch.setattr("vitalx.service.execute_query", mock_execute_query)
     insert_walk(SAMPLE_WALK)
     mock_execute_query.assert_called_once()
-    _, params = mock_execute_query.call_args
+    _, params = mock_execute_query.call_args[0]
     assert params["steps_walked"] == SAMPLE_WALK.steps_walked
     assert params["walk_location"] == SAMPLE_WALK.walk_location
 
@@ -90,7 +90,7 @@ def test_insert_sleep_then_get_sleep_history_returns_it(
     monkeypatch.setattr("vitalx.service.execute_query", mock_execute_query)
     insert_sleep(SAMPLE_SLEEP)
     mock_execute_query.assert_called_once()
-    _, params = mock_execute_query.call_args
+    _, params = mock_execute_query.call_args[0]
     assert params["hours_slept"] == SAMPLE_SLEEP.hours_slept
     assert params["minutes_slept"] == SAMPLE_SLEEP.minutes_slept
     assert params["good_sleep"] == SAMPLE_SLEEP.good_sleep
@@ -112,7 +112,7 @@ def test_insert_weather_then_get_weather_returns_it(monkeypatch, mock_execute_qu
     monkeypatch.setattr("vitalx.service.execute_query", mock_execute_query)
     insert_weather(SAMPLE_WEATHER)
     mock_execute_query.assert_called_once()
-    _, params = mock_execute_query.call_args
+    _, params = mock_execute_query.call_args[0]
     assert params["temperature_2m_min"] == SAMPLE_WEATHER.temperature_2m_min
     assert params["temperature_2m_max"] == SAMPLE_WEATHER.temperature_2m_max
     assert params["todays_date"] == SAMPLE_WEATHER.todays_date
@@ -128,7 +128,7 @@ def test_update_streak_increments_on_consecutive_days(monkeypatch, mock_execute_
         "vitalx.service.get_latest_streak_entry", lambda: (5, yesterday)
     )
     update_streak()
-    _, params = mock_execute_query.call_args
+    _, params = mock_execute_query.call_args[0]
     assert params["streak"] == 6
 
 
@@ -142,7 +142,7 @@ def test_update_streak_resets_when_gap_in_days(monkeypatch, mock_execute_query):
         "vitalx.service.get_latest_streak_entry", lambda: (5, two_days_ago)
     )
     update_streak()
-    _, params = mock_execute_query.call_args
+    _, params = mock_execute_query.call_args[0]
     assert params["streak"] == 1
 
 
@@ -194,7 +194,7 @@ def test_full_walk_flow_integration(monkeypatch, mock_execute_query, mock_fetch_
     yesterday = today - timedelta(days=1)
     assert validate_streak(SAMPLE_WALK.steps_walked) is True
     insert_walk(SAMPLE_WALK)
-    _, params = mock_execute_query.call_args
+    _, params = mock_execute_query.call_args[0]
     assert params["steps_walked"] == SAMPLE_WALK.steps_walked
     monkeypatch.setattr("vitalx.service.get_last_walk_date", lambda: today)
     monkeypatch.setattr("vitalx.service.streak_row_exists_for_today", lambda: False)
@@ -202,7 +202,7 @@ def test_full_walk_flow_integration(monkeypatch, mock_execute_query, mock_fetch_
         "vitalx.service.get_latest_streak_entry", lambda: (5, yesterday)
     )
     update_streak()
-    _, params = mock_execute_query.call_args
+    _, params = mock_execute_query.call_args[0]
     assert params["streak"] == 6
     monkeypatch.setattr("vitalx.service.get_latest_streak_entry", lambda: (6, today))
     assert get_latest_streak() == 6
@@ -213,7 +213,7 @@ def test_full_sleep_flow_integration(
 ):
     monkeypatch.setattr("vitalx.service.execute_query", mock_execute_query)
     insert_sleep(SAMPLE_SLEEP)
-    _, params = mock_execute_query.call_args
+    _, params = mock_execute_query.call_args[0]
     assert params["hours_slept"] == SAMPLE_SLEEP.hours_slept
     assert params["minutes_slept"] == SAMPLE_SLEEP.minutes_slept
     mock_fetch_result["return_value"] = [{"total_hours": 8, "total_minutes": 30}]

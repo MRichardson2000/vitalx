@@ -13,18 +13,23 @@ def test_get_logger_name_matches_input():
     assert result.name == "test_module"
 
 
-def test_setup_logging_configures_root_logger():
+def test_setup_logging_configures_root_logger(tmp_path, monkeypatch):
+    monkeypatch.setattr("vitalx.logger.LOG_DIR", tmp_path)
+    monkeypatch.setattr("vitalx.logger.LOG_FILE", tmp_path / "vitalx.log")
     setup_logging()
     assert logging.getLogger().handlers
 
 
 def test_setup_logging_creates_log_directory(tmp_path, monkeypatch):
-    monkeypatch.setattr("src.vitalx.logger.LOG_DIR", tmp_path)
+    monkeypatch.setattr("vitalx.logger.LOG_DIR", tmp_path)
+    monkeypatch.setattr("vitalx.logger.LOG_FILE", tmp_path / "vitalx.log")
     setup_logging()
     assert tmp_path
 
 
-def test_setup_logging_adds_file_and_console_handlers():
+def test_setup_logging_adds_file_and_console_handlers(tmp_path, monkeypatch):
+    monkeypatch.setattr("vitalx.logger.LOG_DIR", tmp_path)
+    monkeypatch.setattr("vitalx.logger.LOG_FILE", tmp_path / "vitalx.log")
     setup_logging()
     handlers = logging.getLogger().handlers
     has_stream = any(
@@ -36,7 +41,9 @@ def test_setup_logging_adds_file_and_console_handlers():
     assert has_rotating, "rotating file handlers not found"
 
 
-def test_setup_logging_does_not_duplicate_handlers():
+def test_setup_logging_does_not_duplicate_handlers(tmp_path, monkeypatch):
+    monkeypatch.setattr("vitalx.logger.LOG_DIR", tmp_path)
+    monkeypatch.setattr("vitalx.logger.LOG_FILE", tmp_path / "vitalx.log")
     setup_logging()
     handler_count_1 = len(logging.getLogger().handlers)
     setup_logging()

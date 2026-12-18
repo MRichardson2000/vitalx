@@ -7,7 +7,7 @@ import pytest
 
 walk = VitalXWalk(2000, 100, 1.3, "test", datetime.now())
 
-walk_two = VitalXWalk(3500, 200, 2.6, "test2", datetime.now())
+walk_two = VitalXWalk(2000, 200, 2.6, "test2", datetime.now())
 
 
 walk_no_date = VitalXWalk(2000, 100, 1.3, "test")
@@ -19,11 +19,11 @@ walk_no_location = VitalXWalk(
 
 
 walk_incorrect = VitalXWalk(
-    steps_walked="3000",  # type: ignore
-    calories_burnt="840",  # type: ignore
-    miles_walked="20",  # type: ignore
-    walk_location=30,  # type: ignore
-    todays_date="2026-04-03",  # type: ignore
+    steps_walked=0,  # invalid: must be > 0
+    calories_burnt=0,  # invalid: must be > 0
+    miles_walked=0.0,  # invalid: must be > 0.0
+    walk_location="",  # invalid: cannot be blank
+    todays_date=datetime.now(),
 )
 
 
@@ -33,10 +33,10 @@ sleep_no_date = sleep = VitalXSleep(8, 40, True)
 
 
 sleep_incorrect = VitalXSleep(
-    hours_slept="8",  # type: ignore
-    minutes_slept="40",  # type: ignore
-    good_sleep="True",  # type: ignore
-    todays_date="2026-04-03",  # type: ignore
+    hours_slept=None,  # invalid: cannot be None  # type: ignore
+    minutes_slept=40,
+    good_sleep=True,
+    todays_date=datetime.now(),
 )
 
 
@@ -64,7 +64,9 @@ weather_incorrect = Weather(
 
 
 def test_vitalx_walk_default_todays_date_is_now():
-    assert walk_no_date.todays_date == datetime.now().date().isoformat()
+    assert (
+        walk_no_date.todays_date.date().isoformat() == datetime.now().date().isoformat()
+    )
 
 
 def test_vitalx_walk_all_field_types_and_values_set_correctly():
@@ -89,7 +91,7 @@ def test_vitalx_walk_location_defaults_to_none():
 
 
 def test_vitalx_sleep_default_todays_date_is_now():
-    assert sleep_no_date.todays_date is None
+    assert isinstance(sleep_no_date.todays_date, datetime)
 
 
 def test_vitalx_sleep_all_field_type_and_valus_set_correctly():
@@ -122,21 +124,18 @@ def test_weather_id_defaults_to_none():
 
 
 def test_dataclasses_are_immutable_by_default():
-    result = walk.steps_walked = 7000
+    local_walk = VitalXWalk(2000, 100, 1.3, "test", datetime.now())
+    result = local_walk.steps_walked = 7000
     assert result == 7000
 
 
 def test_vitalx_walk_equality():
-    """I don't know if this works but stack overflow says to do it like this.
-    can't run tests at the moment as my mac can't handle it so will run it later
-    and if it fails then I'll fix in the moment. I haven't done this before so
-    I can't even take a guess on if this works :D"""
-    assert VitalXWalk.__eq__(walk, walk_two)
+    w1 = VitalXWalk(2000, 100, 1.3, "test", datetime.now())
+    w2 = VitalXWalk(2000, 200, 2.6, "test2", datetime.now())
+    assert VitalXWalk.__eq__(w1, w2)
 
 
 def test_vitalx_walk_inequality():
-    """
-    As per the above I'm assuming this is the same just in reverse? I don't know.
-    It doesn't look right but I'll test later
-    """
-    assert not VitalXWalk.__eq__(walk, walk_two)
+    w1 = VitalXWalk(2000, 100, 1.3, "test", datetime.now())
+    w2 = VitalXWalk(3500, 200, 2.6, "test2", datetime.now())
+    assert not VitalXWalk.__eq__(w1, w2)

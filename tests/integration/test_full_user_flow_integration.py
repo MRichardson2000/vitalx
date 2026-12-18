@@ -42,7 +42,7 @@ def test_user_logs_walk_full_flow(monkeypatch, mock_execute_query, mock_fetch_re
     )
     assert validate_streak(walk.steps_walked) is True
     insert_walk(walk)
-    _, params = mock_execute_query.call_args
+    _, params = mock_execute_query.call_args[0]
     assert params["steps_walked"] == 7100
 
     today = datetime.now().date()
@@ -53,7 +53,7 @@ def test_user_logs_walk_full_flow(monkeypatch, mock_execute_query, mock_fetch_re
         "vitalx.service.get_latest_streak_entry", lambda: (5, yesterday)
     )
     update_streak()
-    _, params = mock_execute_query.call_args
+    _, params = mock_execute_query.call_args[0]
     assert params["streak"] == 6
 
     mock_export = MagicMock()
@@ -82,7 +82,7 @@ def test_user_logs_walk_below_streak_threshold(
         todays_date=datetime.now(),
     )
     insert_walk(walk)
-    _, params = mock_execute_query.call_args
+    _, params = mock_execute_query.call_args[0]
     assert params["steps_walked"] == 5000
     assert validate_streak(walk.steps_walked) is False
     if validate_streak(walk.steps_walked):
@@ -94,7 +94,7 @@ def test_user_logs_sleep_full_flow(monkeypatch, mock_execute_query, mock_fetch_r
     monkeypatch.setattr("vitalx.service.execute_query", mock_execute_query)
     sleep = VitalXSleep(8, 0, False)
     insert_sleep(sleep)
-    _, params = mock_execute_query.call_args
+    _, params = mock_execute_query.call_args[0]
     assert params["hours_slept"] == 8
     assert params["minutes_slept"] == 0
 

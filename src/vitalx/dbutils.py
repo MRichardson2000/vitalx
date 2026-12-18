@@ -69,7 +69,7 @@ def load_sql_as_text(path: Path, file_name: str) -> str:
     Then it opens the file in read mode and returns the contents as a str
     """
     try:
-        full_path = str(path) + "/" + file_name
+        full_path = os.path.join(str(path), str(file_name))
         with open(full_path, "r") as f:
             logger.debug("Successfully returned the sql query as text")
             return f.read()

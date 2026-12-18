@@ -34,7 +34,8 @@ def format_sql_value(v: object) -> str:
     return f"'{escaped_str}'"
 
 
-def ensure_backup_dir_exists(folder: str = BACKUP_DIR) -> None:
+def ensure_backup_dir_exists(folder: str | None = None) -> None:
+    folder = folder or BACKUP_DIR
     if not os.path.exists(folder):
         os.makedirs(folder, exist_ok=True)
 
