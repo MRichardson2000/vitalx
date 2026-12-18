@@ -18,6 +18,9 @@ prep:
 test:
 	uv run pytest
 
+testcoverage:
+	uv run pytest --cov=src/vitalx --cov-fail-under=70
+
 walkcheck:
 	docker exec -it vitalx_db psql -U postgres -d vitalx -c "SELECT * FROM vitalx_walk;"
 

@@ -34,5 +34,23 @@ hooks = [
         args = ["run", "ty", "check"],
         language = "system",
         types = ["python"]
+    },
+    {
+        id = "pytest",
+        name = "Run test suite",
+        entry = "uv",
+        args = ["run", "pytest"],
+        language = "system",
+        types = ["python"],
+        pass_filenames = false
+    },
+    {
+        id = "pytest-coverage",
+        name = "Test coverage gate",
+        entry = "uv",
+        args = ["run", "bash", "-c", "COVERAGE_FILE=/tmp/vitalx_coverage uv run pytest --cov=src/vitalx --cov-fail-under=70 --cov-report=term-missing"],
+        language = "system",
+        types = ["python"],
+        pass_filenames = false
     }
 ]

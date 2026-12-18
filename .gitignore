@@ -22,6 +22,9 @@ build/
 logs/
 *.log
 
+#coverage
+.coverage
+
 # csv
 *.csv
 
