@@ -54,7 +54,7 @@ app = Dash(__name__, prevent_initial_callbacks=False, suppress_callback_exceptio
 server = app.server
 
 
-def _daily_quote():
+def _daily_quote() -> str:
     """Return the daily quote, degrading gracefully if the quote service fails.
 
     The quote is rendered when the layout is built, so a failing quote
@@ -71,19 +71,19 @@ def _daily_quote():
 CRIMSON = "#B22222"
 CRIMSON_GLOW = "#FF4D4D"
 DARK_RED = "#8B0000"
+DEEP_RED = "#4A0000"
+MAROON = "#5A1111"
 OBSIDIAN = "#0A0A0A"
 CHARCOAL = "#141414"
 OFF_WHITE = "#F0E6E6"
 MUTED = "#8A6D6D"
 SUCCESS_GREEN = "#2D5A27"
-WARNING_AMBER = "#B8860B"
-ERROR_RED = "#FF4444"
 
 
 # ──────────────────────────────────────────────────────────────
 # Chart data helpers (read-only; compute from service layer)
 # ──────────────────────────────────────────────────────────────
-def _walk_history_df():
+def _walk_history_df() -> pd.DataFrame:
     """Load walk history into a DataFrame indexed by date.
 
     Returns an empty DataFrame with the expected columns when no rows exist.
@@ -102,7 +102,7 @@ def _walk_history_df():
     return df
 
 
-def _sleep_history_df():
+def _sleep_history_df() -> pd.DataFrame:
     """Load sleep history into a DataFrame indexed by date.
 
     Returns an empty DataFrame with the expected columns when no rows exist.
@@ -121,7 +121,7 @@ def _sleep_history_df():
     return df
 
 
-def weekly_steps_chart():
+def weekly_steps_chart() -> go.Figure:
     """Build a 7-day steps line chart from walk history."""
     df = _walk_history_df()
     fig = go.Figure()
@@ -169,7 +169,7 @@ def weekly_steps_chart():
     return fig
 
 
-def monthly_sleep_chart():
+def monthly_sleep_chart() -> go.Figure:
     """Build a 30-day average sleep-hours bar chart from sleep history."""
     df = _sleep_history_df()
     fig = go.Figure()
@@ -216,7 +216,7 @@ def monthly_sleep_chart():
     return fig
 
 
-def sleep_quality_pie():
+def sleep_quality_pie() -> go.Figure:
     """Build an all-time good vs bad sleep pie chart."""
     df = _sleep_history_df()
     fig = go.Figure()
@@ -257,8 +257,8 @@ def sleep_quality_pie():
     return fig
 
 
-def location_pie():
-    """Build a favourite walk locations pie chart (top 5 locations excluding work)."""
+def location_pie() -> go.Figure:
+    """Build a favourite walk locations pie chart (top 5 locations)."""
     df = _walk_history_df()
     fig = go.Figure()
     if df.empty or "walk_location" not in df.columns:
@@ -269,8 +269,6 @@ def location_pie():
             font_color=OFF_WHITE,
         )
         return fig
-    # Exclude "Work" locations per the documented intent of this chart.
-    df = df[df["walk_location"].str.strip().str.lower() != "work"]
     loc_counts = df["walk_location"].value_counts().head(5)
     fig.add_trace(
         go.Pie(
@@ -281,9 +279,8 @@ def location_pie():
                     CRIMSON,
                     DARK_RED,
                     CRIMSON_GLOW,
-                    "#5A1111",
-                    "#8B0000",
-                    "#4A0000",
+                    MAROON,
+                    DEEP_RED,
                 ],
                 line=dict(color=OBSIDIAN, width=2),
             ),
@@ -323,34 +320,41 @@ def _safe_call(func, default):
         return default
 
 
-def stat_card(icon, label, value, value_class="", card_class=""):
+def stat_card(
+    icon: str, label: str, value: str, value_class: str = "", card_class: str = ""
+) -> html.Div:
     """Build a stat card component showing an icon, label, and value."""
     cls = f"stat-card {card_class}".strip()
-    val_cls = f"stat-value {value_class}".strip()
     return html.Div(
         className=cls,
         children=[
             html.Div(icon, className="stat-icon"),
             html.Div(label, className="stat-label"),
-            html.Div(value, className=val_cls),
+            html.Div(value, className=f"stat-value {value_class}".strip()),
         ],
     )
 
 
-def status_card(title, badge_text, badge_class, detail_text, detail_class=""):
+def status_card(
+    title: str,
+    badge_text: str,
+    badge_class: str,
+    detail_text: str,
+    detail_class: str = "",
+) -> html.Div:
     """Build a status card component with a title, badge, and detail text."""
     return html.Div(
         className=f"status-card {badge_class}",
         children=[
             html.Div(title, className="stat-label"),
             html.Span(badge_text, className=f"status-badge {badge_class}"),
-            html.Div(detail_text, className=f"stat-value {detail_class}"),
+            html.Div(detail_text, className=f"stat-value {detail_class}".strip()),
         ],
     )
 
 
 # Layout
-def create_layout():
+def create_layout() -> html.Div:
     """Assemble the full VitalX dashboard layout."""
     return html.Div(
         className="container",
@@ -658,7 +662,7 @@ app.layout = create_layout()
     Output("current-date", "children"),
     Input("refresh-interval", "n_intervals"),
 )
-def update_date(_):
+def update_date(_: int) -> str:
     return datetime.now().strftime("%A, %d %B %Y")
 
 
@@ -666,8 +670,13 @@ def update_date(_):
     Output("daily-quote", "children"),
     Input("refresh-interval", "n_intervals"),
 )
-def update_quote(_):
-    return f'"{get_random_quote()}"'
+def update_quote(_: int) -> str:
+    """Return the daily quote, degrading gracefully if the quote service fails."""
+    try:
+        return f'"{get_random_quote()}"'
+    except Exception as e:
+        logger.error("Failed to load daily quote: %s", e, exc_info=True)
+        return '"One step at a time, the Dragonborn walks onward."'
 
 
 @app.callback(
@@ -682,7 +691,7 @@ def update_quote(_):
     Input("refresh-interval", "n_intervals"),
     prevent_initial_call=True,
 )
-def refresh_stats(_):
+def refresh_stats(_: int):
     """Refresh stat cards, status badges, and clear submission messages.
 
     Runs on the 30-second refresh interval. Fetches aggregated data from the
@@ -779,7 +788,13 @@ def refresh_stats(_):
     State("walk-miles", "value"),
     prevent_initial_call=True,
 )
-def submit_walk(n_clicks, location, steps, calories, miles):
+def submit_walk(
+    n_clicks: int | None,
+    location: str | None,
+    steps: str | None,
+    calories: str | None,
+    miles: str | None,
+):
     """Handle walk form submission.
 
     Validates inputs, checks for duplicate today entries, persists the walk
@@ -788,6 +803,15 @@ def submit_walk(n_clicks, location, steps, calories, miles):
     """
     if not n_clicks:
         return "", "", "", "", "", "output-message"
+    if not location or not steps or not calories or miles is None:
+        return (
+            "Invalid input: all fields are required.",
+            "",
+            "",
+            "",
+            "",
+            "output-message visible error",
+        )
     try:
         if did_log_walk_today():
             return (
@@ -864,7 +888,9 @@ def submit_walk(n_clicks, location, steps, calories, miles):
     State("sleep-quality-store", "data"),
     prevent_initial_call=True,
 )
-def submit_sleep(n_clicks, hours, minutes, quality):
+def submit_sleep(
+    n_clicks: int | None, hours: str | None, minutes: str | None, quality: bool | None
+):
     """Handle sleep form submission.
 
     Validates inputs, checks for duplicate today entries, persists the sleep
@@ -873,6 +899,13 @@ def submit_sleep(n_clicks, hours, minutes, quality):
     """
     if not n_clicks:
         return "", "", "", "output-message"
+    if hours is None or minutes is None or quality is None:
+        return (
+            "Invalid input: all fields are required.",
+            "",
+            "",
+            "output-message visible error",
+        )
     try:
         if did_log_sleep_today():
             return (
@@ -913,7 +946,7 @@ def submit_sleep(n_clicks, hours, minutes, quality):
     Input("sleep-quality-bad", "n_clicks"),
     prevent_initial_call=True,
 )
-def toggle_sleep_quality(good_clicks, bad_clicks):
+def toggle_sleep_quality(good_clicks: int | None, bad_clicks: int | None):
     """Toggle between Good Sleep and Bad Sleep selection.
 
     Updates the sleep-quality store and toggles CSS classes on the two
@@ -932,7 +965,7 @@ def toggle_sleep_quality(good_clicks, bad_clicks):
     Output("weather-display", "children"),
     Input("refresh-interval", "n_intervals"),
 )
-def update_weather(_):
+def update_weather(_: int):
     try:
         df = get_weather_data()
         if df.empty:
@@ -1009,7 +1042,7 @@ def update_weather(_):
     Input("refresh-interval", "n_intervals"),
     Input("submit-walk", "n_clicks"),
 )
-def update_skyrim(_, __):
+def update_skyrim(_, __: int):
     try:
         origin, destination, remaining, loops = skyrim_journey()
         return [
@@ -1038,7 +1071,7 @@ def update_skyrim(_, __):
     Output("weekly-steps-chart", "figure"),
     Input("refresh-interval", "n_intervals"),
 )
-def update_weekly_chart(_):
+def update_weekly_chart(_: int):
     return weekly_steps_chart()
 
 
@@ -1046,7 +1079,7 @@ def update_weekly_chart(_):
     Output("monthly-sleep-chart", "figure"),
     Input("refresh-interval", "n_intervals"),
 )
-def update_monthly_chart(_):
+def update_monthly_chart(_: int):
     return monthly_sleep_chart()
 
 
@@ -1054,7 +1087,7 @@ def update_monthly_chart(_):
     Output("sleep-quality-pie", "figure"),
     Input("refresh-interval", "n_intervals"),
 )
-def update_sleep_pie(_):
+def update_sleep_pie(_: int):
     return sleep_quality_pie()
 
 
@@ -1062,7 +1095,7 @@ def update_sleep_pie(_):
     Output("location-pie", "figure"),
     Input("refresh-interval", "n_intervals"),
 )
-def update_location_pie(_):
+def update_location_pie(_: int):
     return location_pie()
 
 
@@ -1070,13 +1103,22 @@ def update_location_pie(_):
     Output("history-table", "children"),
     Input("refresh-interval", "n_intervals"),
 )
-def update_history(_):
+def update_history(_: int):
+    """Build the recent-entries history table from walk and sleep history.
+
+    Fetches walk and sleep rows independently so a failure in one
+    service call does not discard data from the other.
+    """
+    walk_rows: list = []
+    sleep_rows: list = []
     try:
         walk_rows = get_walk_history()
+    except Exception as e:
+        logger.error("Failed to load walk history: %s", e, exc_info=True)
+    try:
         sleep_rows = get_sleep_history()
     except Exception as e:
-        logger.error("Failed to load history: %s", e, exc_info=True)
-        return html.P("Unable to load history.", className="text-muted")
+        logger.error("Failed to load sleep history: %s", e, exc_info=True)
 
     entries = []
     for row in walk_rows:
@@ -1134,7 +1176,7 @@ def update_history(_):
     )
 
 
-def main():
+def main() -> None:
     logger.info("Initialising VitalX Gothic Dashboard on localhost:8050")
     app.run(host="0.0.0.0", port=8050, debug=True)
 

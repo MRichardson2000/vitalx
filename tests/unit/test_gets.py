@@ -9,9 +9,16 @@ from vitalx.service import (
     get_latest_streak,
     get_sleep_history,
     get_total_days,
+    get_todays_steps,
+    did_log_walk_today,
+    get_last_seven_days_walk_data,
+    streak_row_exists_for_today,
+    update_streak,
+    did_log_sleep_today,
+    main,
 )
 from vitalx.exceptions import DatabaseError
-from datetime import datetime
+from datetime import datetime, date
 from unittest.mock import patch
 import pytest
 
@@ -20,8 +27,10 @@ import pytest
 def mock_fetch(monkeypatch):
     class MockState:
         return_value = []
+        last_call = None
 
-    def fake_fetch_result(query):
+    def fake_fetch_result(query, params=None):
+        MockState.last_call = (query, params)  # type: ignore
         return MockState.return_value
 
     monkeypatch.setattr("vitalx.service.fetch_result", fake_fetch_result)
@@ -164,6 +173,117 @@ def test_get_latest_streak(mock_fetch):
     mock_fetch.return_value = [{"streak": 23, "todays_date": datetime.now().date()}]
     result = get_latest_streak()
     assert result == 23
+
+
+def test_get_walk_history_fetch_raises():
+    with patch("vitalx.service.fetch_result", side_effect=Exception("db down")):
+        with pytest.raises(DatabaseError) as exc_info:
+            get_walk_history()
+    assert "Failed to get walk history due to" in str(exc_info.value)
+
+
+def test_get_last_walk_date_datetime_branch():
+    with patch(
+        "vitalx.service.fetch_result",
+        return_value=[{"todays_date": datetime.now()}],
+    ):
+        result = get_last_walk_date()
+    assert isinstance(result, date)
+
+
+def test_get_todays_steps_success():
+    with patch("vitalx.service.fetch_result", return_value=[{"steps_walked": 4200}]):
+        result = get_todays_steps()
+    assert result == 4200
+
+
+def test_get_todays_steps_db_error():
+    with patch("vitalx.service.fetch_result", side_effect=Exception("db down")):
+        with pytest.raises(DatabaseError) as exc_info:
+            get_todays_steps()
+    assert "Failed to get ltodays step count due to" in str(exc_info.value)
+
+
+def test_did_log_walk_today_db_error():
+    with patch("vitalx.service.fetch_result", side_effect=Exception("db down")):
+        with pytest.raises(DatabaseError) as exc_info:
+            did_log_walk_today()
+    assert "Failed to check daily walk status due to" in str(exc_info.value)
+
+
+def test_get_last_seven_days_walk_data_db_error():
+    with patch("vitalx.service.fetch_result", side_effect=Exception("db down")):
+        with pytest.raises(DatabaseError) as exc_info:
+            get_last_seven_days_walk_data()
+    assert "Failed to retrieve walk data for the last 7 days due to" in str(
+        exc_info.value
+    )
+
+
+def test_get_last_seven_days_walk_data_passes_days(mock_fetch):
+    mock_fetch.return_value = [{"steps_walked": 7000}]
+    result = get_last_seven_days_walk_data(days=14)
+    assert result == [{"steps_walked": 7000}]
+    assert mock_fetch.last_call[1] == {"days": 14}
+
+
+def test_get_last_seven_days_walk_data_default_days(mock_fetch):
+    mock_fetch.return_value = [{"steps_walked": 7000}]
+    result = get_last_seven_days_walk_data()
+    assert result == [{"steps_walked": 7000}]
+    assert mock_fetch.last_call[1] == {"days": 7}
+
+
+def test_streak_row_exists_for_today_db_error():
+    with patch("vitalx.service.fetch_result", side_effect=Exception("db down")):
+        with pytest.raises(DatabaseError) as exc_info:
+            streak_row_exists_for_today()
+    assert "Failed to confirm if streak row exists for today due to" in str(
+        exc_info.value
+    )
+
+
+def test_update_streak_none_entry():
+    today = datetime.now().date()
+    with (
+        patch("vitalx.service.get_last_walk_date", return_value=today),
+        patch("vitalx.service.streak_row_exists_for_today", return_value=False),
+        patch("vitalx.service.get_latest_streak_entry", return_value=None),
+        patch("vitalx.service.execute_query"),
+    ):
+        update_streak()  # noqa
+
+
+def test_update_streak_db_error():
+    today = datetime.now().date()
+    with (
+        patch("vitalx.service.get_last_walk_date", return_value=today),
+        patch("vitalx.service.streak_row_exists_for_today", return_value=False),
+        patch("vitalx.service.get_latest_streak_entry", return_value=None),
+        patch("vitalx.service.execute_query", side_effect=Exception("db down")),
+    ):
+        with pytest.raises(DatabaseError) as exc_info:
+            update_streak()
+    assert "Failed to update streak due to" in str(exc_info.value)
+
+
+def test_get_sleep_history_db_error():
+    with patch("vitalx.service.fetch_result", side_effect=Exception("db down")):
+        with pytest.raises(DatabaseError) as exc_info:
+            get_sleep_history()
+    assert "Failed to retrieve sleep history due to" in str(exc_info.value)
+
+
+def test_did_log_sleep_today_db_error():
+    with patch("vitalx.service.fetch_result", side_effect=Exception("db down")):
+        with pytest.raises(DatabaseError) as exc_info:
+            did_log_sleep_today()
+    assert "Failed to check daily sleep status due to" in str(exc_info.value)
+
+
+def test_main_runs():
+    with patch("vitalx.service.get_last_seven_days_walk_data", return_value=[]):
+        main()  # noqa
 
 
 @patch("vitalx.service.get_latest_streak_entry")

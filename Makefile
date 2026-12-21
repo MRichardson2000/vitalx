@@ -19,10 +19,13 @@ test:
 	uv run pytest
 
 testcoverage:
-	uv run pytest --cov=src/vitalx --cov-fail-under=70
+	uv run pytest --cov=src/vitalx --cov-fail-under=90
 
 walkcheck:
 	docker exec -it vitalx_db psql -U postgres -d vitalx -c "SELECT * FROM vitalx_walk;"
+
+latewalk:
+	docker exec -it vitalx_db psql -U postgres -d vitalx -c "INSERT INTO vitalx_walk (steps_walked, calories_burnt, miles_walked, walk_location, todays_date) VALUES (10734, 485, 8.4, 'Haworth Moors', CURRENT_DATE - 1);"
 
 sleepcheck:
 	docker exec -it vitalx_db psql -U postgres -d vitalx -c "SELECT * FROM vitalx_sleep;"

@@ -17,13 +17,13 @@ from vitalx.service import (
 from vitalx.vitalx import VitalXSleep, VitalXWalk
 
 app = typer.Typer(
-    help="VitalX CLI - log your daily walk & sleep and view your health stats.",
+    help="VitalX CLI - to log your daily walk & sleep and view your health stats.",
     no_args_is_help=True,
 )
 
 
 def _handle_error(error: Exception) -> None:
-    """Print a user friendly error and exit with a non-zero status code."""
+    """Helper function for if it fails it Prints an error and exits gracefully"""
     if isinstance(error, ValidationError):
         typer.secho(f"Validation error: {error}", fg=typer.colors.RED, err=True)
     elif isinstance(error, DatabaseError):
@@ -42,19 +42,19 @@ def log_walk(
         "", "--location", "-l", help="Where you walked (e.g. a park or route name)"
     ),
 ) -> None:
-    """Log a walk entry to the database.
+    """Log a walk entry to the database through the cli.
 
     A walk is only saved if it passes validation: steps, calories and miles must
-    all be greater than zero, and the location must not be blank.
+    all be greater than zero, and the location must not be blank. - details are in src.vitalx.validations
     """
+    walk = VitalXWalk(
+        steps_walked=steps,
+        calories_burnt=calories,
+        miles_walked=miles,
+        walk_location=location or None,
+        todays_date=datetime.now(),
+    )
     try:
-        walk = VitalXWalk(
-            steps_walked=steps,
-            calories_burnt=calories,
-            miles_walked=miles,
-            walk_location=location or None,
-            todays_date=datetime.now(),
-        )
         insert_walk(walk)
         typer.secho(
             f"Walk logged: {steps} steps, {calories} kcal, {miles} miles"
@@ -73,17 +73,17 @@ def log_sleep(
         True, "--good-sleep/--bad-sleep", help="Whether it was a good night's sleep"
     ),
 ) -> None:
-    """Log a sleep entry to the database.
+    """Log a sleep entry to the database through the cli.
 
-    Hours and minutes must both be greater than zero to pass validation.
+    Hours and minutes must both be greater than zero to pass validation. - details are in the validation file
     """
+    sleep = VitalXSleep(
+        hours_slept=hours,
+        minutes_slept=minutes,
+        good_sleep=good_sleep,
+        todays_date=datetime.now(),
+    )
     try:
-        sleep = VitalXSleep(
-            hours_slept=hours,
-            minutes_slept=minutes,
-            good_sleep=good_sleep,
-            todays_date=datetime.now(),
-        )
         insert_sleep(sleep)
         quality = "good" if good_sleep else "bad"
         typer.secho(
@@ -96,7 +96,7 @@ def log_sleep(
 
 @app.command()
 def summary() -> None:
-    """Show your headline VitalX stats across all recorded data."""
+    """Preview all stats"""
     try:
         total_steps = get_total_steps()
         total_sleep_hours, total_sleep_minutes = get_total_sleep_time()
@@ -126,18 +126,16 @@ def walk_summary(
         7, "--days", "-d", help="Number of previous days to include in the summary"
     ),
 ) -> None:
-    """Show a summary of recent walk stats."""
+    """Shows a summary of recent walk stats."""
     try:
         typer.echo(f"=== Walk summary (last {days} days) ===")
-        walk_data = get_last_seven_days_walk_data()
+        walk_data = get_last_seven_days_walk_data(days=days)
         if not walk_data:
             typer.secho("No walk data found.", fg=typer.colors.YELLOW)
             return
-
         steps_walked = [row["steps_walked"] for row in walk_data]
         calories_burnt = [row["calories_burnt"] for row in walk_data]
         miles_walked = [row["miles_walked"] for row in walk_data]
-
         typer.echo(f"Entries:        {len(walk_data)}")
         typer.echo(f"Average steps:  {int(sum(steps_walked) / len(steps_walked)):,}")
         typer.echo(

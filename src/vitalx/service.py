@@ -456,17 +456,20 @@ def did_log_walk_today(
 
 
 def get_last_seven_days_walk_data(
+    days: int = 7,
     file_path: Path = ANALYTICS_DBO,
-    file_name: str = "get_last_seven_days_walk_data.sql",
+    file_name: str = "get_walk_data_for_days.sql",
 ) -> list[dict[str, Any]]:
     """
-    Returns last 7 days data from the walk table
+    Returns walk data from the last ``days`` days from the walk table
 
     Args:
 
+        days: number of previous days to include in the summary (default 7)
+
         file_path is managed in utils - dbo/analytics:
 
-        file_name is get_daily_walk_status.sql
+        file_name is get_walk_data_for_days.sql
 
     Returns:
 
@@ -477,16 +480,20 @@ def get_last_seven_days_walk_data(
         DatabaseError for any database issues
     """
     sql = load_sql_as_text(file_path, file_name)
+    params: dict[str, Any] = {"days": days}
     try:
-        rows = fetch_result(sql)
-        logger.debug("Successfully retrieved last seven days of walk data")
+        rows = fetch_result(sql, params)
+        logger.debug("Successfully retrieved walk data for the last %s days", days)
         return rows
     except Exception as e:
         logger.error(
-            "Failed to retrieve last seven days of walk data: %s", e, exc_info=True
+            "Failed to retrieve walk data for the last %s days: %s",
+            days,
+            e,
+            exc_info=True,
         )
         raise DatabaseError(
-            f"Failed to retrieve last seven days of walk data due to: {e}"
+            f"Failed to retrieve walk data for the last {days} days due to: {e}"
         )
 
 

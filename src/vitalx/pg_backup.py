@@ -41,7 +41,7 @@ def ensure_backup_dir_exists(folder: str | None = None) -> None:
 
 
 def perform_daily_pg_backup() -> None:
-    """Daily pg backups with 7 day retention"""
+    """Daily pg backups with 7 day retention - specified in the cleanup script below"""
     ensure_backup_dir_exists()
     today_str = datetime.now().strftime("%Y-%m-%d")
     backup_path = os.path.join(BACKUP_DIR, f"vitalx_backup_{today_str}.sql.gz")
@@ -81,7 +81,7 @@ def perform_daily_pg_backup() -> None:
 
 
 def cleanup_old_pg_backups(retention_days: int = 7) -> None:
-    """Purges compressed backup files older than n days."""
+    """Purges compressed backup files older than n days. Currently 7"""
     retention_sec = retention_days * 86400
     for file_path in glob.glob(os.path.join(BACKUP_DIR, "*.sql.gz")):
         if (datetime.now().timestamp() - os.path.getmtime(file_path)) > retention_sec:

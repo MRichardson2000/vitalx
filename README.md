@@ -15,7 +15,7 @@ The database is now on Docker so I access the data by using docker exec commands
 ## Backups
 I have configured this to automatically run daily backups of 2 kinds. CSV backups and a PG backup. the last entry of the day is the walk entry. After a walk is submitted it will create the backups without me needing to do anything.
 
-Once this is on a pi I will be configuring the backups to run via the database instead of .py files. It's a workaround I've put in place until I have a pi. I have risk accepted that I don't fully understand the pg backup routine but it's working so i'm not concerned as I never have to interact with it. 
+Once this is on a pi I will be configuring the backups to run via the database instead of .py files. It's a workaround I've put in place until I have a pi. 
 
 
 # Restoring from back ups
@@ -47,6 +47,8 @@ SELECT 'weather', COUNT(*) FROM weather;
 and this to make sure the data is in the database
 
 docker exec -it vitalx_db psql -U postgres -d vitalx -c "SELECT * FROM vitalx_walk;"
+or 
+make walkcheck
 
 ## PG Backups
 
@@ -64,20 +66,12 @@ gunzip < backups/vitalx_backup_2026-11-17.sql.gz | docker exec -i vitalx_db psql
 run the below on mac (Change the date in the file name to today):
 gunzip < backups/vitalx_backup_2026-11-17.sql.gz | docker exec -i vitalx_db psql -U postgres -d vitalx
 
-Then verify with the below command
-docker exec -it vitalx_db psql -U postgres -d vitalx -c "
-SELECT 'vitalx_walk' AS table_name, COUNT(*) FROM vitalx_walk
-UNION ALL
-SELECT 'vitalx_sleep', COUNT(*) FROM vitalx_sleep
-UNION ALL
-SELECT 'vitalx_streak', COUNT(*) FROM vitalx_streak
-UNION ALL
-SELECT 'weather', COUNT(*) FROM weather;
-" 
+Then make verify
 
 and this to make sure the data is in the database
 
-docker exec -it vitalx_db psql -U postgres -d vitalx -c "SELECT * FROM vitalx_walk;"
+make verify
+
 
 
 ## When using this is on linux, you can set chrome to autostart via this config file - nano ~/.config/autostart/vitalx.desktop - which has the below in:
@@ -103,40 +97,41 @@ The weather API (openmeteo) is set to run on an infinite loop. But this - on con
 ## CLI
 
 VitalX ships with a terminal CLI so you can log your daily data and view your
-stats without opening the browser. Install it once with uv pip install -e 
-and then run commands via the vitalx command.
+stats without opening the browser if preferred to run this way. Install it once with uv pip install -e 
+and then run commands via the vitalx command. It's not essential to the project but I wanted to learn how to build a cli
 
 ### Log a walk
 
 vitalx log-walk 8200 310 --miles 4.2 --location "Lund Park"
-The entry is validated before it's saved 
 
 ### Log sleep
 
 vitalx log-sleep 7 30 --good-sleep
-Use --bad-sleep if it wasn't a good night.
+The other option is --bad-sleep 
 
-### View your summary
+### View your overall summary
 vitalx summary
 
 ### View recent walk data
 vitalx walk-summary
-Use --days to change the window, e.g. vitalx walk-summary --days 14
+Use --days to change the time window, e.g. vitalx walk-summary --days 14
 
-### Check today's status
+### Check today's status to see if you've logged a walk or sleep
 
 vitalx status
+
+### General help query to view all commands
 
 Run vitalx --help for the full list of commands and options.
 
 ## Notes
-This has been designed to enter 2 entries only per day. I enter my sleep details in a morning and my walk details in an evening. Once I enter my walk details, it takes automated backups. If I were to walk via 3 different locations in one day (unlikely), I would pick the most exciting and record this one. 
+This has been designed to enter 2 entries only per day. I enter my sleep details in a morning and my walk details in an evening. Once I enter my walk details, it takes automated backups. If I were to walk via 3 different locations in one day (unlikely), I would pick the most exciting and record this one so it reflects the events of that day - that works for me. 
 
 The UI layer is the dash app so it handles the layout, callbacks, user input and calling service functions. 
 The service layer is the service.py and this is the logic for the app. New features go here.
 The database layer handles loading the sql files, executing queries, fetching results etc
 
-I am using cline ai agent as my front end developer. 
+I am using cline ai agent as my front end developer, it only looks after the app_layer folder as per instructions in the agent.md file
 
 Once you make changes to the code, you need to restart your Docker containers. It's actually easier to just use one of the restore commands in the make file anyhow.
 
@@ -157,10 +152,7 @@ if this returns entries run this
 launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/homebrew.mxcl.postgresql*.plist 2>/dev/null
 then verify with the lsof command again to make sure nothings there
 (I would recommend not having a native pg setup to keep things simple. databases are seamless in docker anyway.)
-- Run docker compose up -d to bring the containers up. 
-- Then run this to create the tables:
-  uv run -m vitalx.dbutils
-- Then follow either the csv or pg backup steps above
+run "make restorecsv" or the pg backup routine and it will bring everything up. 
 - then go to 127.0.0.1:8050 and you'll see your data
 
 

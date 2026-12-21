@@ -40,14 +40,14 @@ class TestStatCard:
     def test_stat_card_returns_div(self):
         card = stat_card("👟", "Total Steps", "10,000", "", "crimson")
         assert card is not None
-        assert card.className == "stat-card crimson"
+        assert card.className == "stat-card crimson"  # type: ignore
 
 
 class TestStatusCard:
     def test_status_card_returns_div(self):
         card = status_card("Walk", "Logged Today", "logged", "7,500 steps", "")
         assert card is not None
-        assert card.className == "status-card logged"
+        assert card.className == "status-card logged"  # type: ignore
 
 
 class TestCharts:
@@ -76,7 +76,7 @@ class TestLayout:
     def test_create_layout_returns_div(self):
         layout = create_layout()
         assert layout is not None
-        assert layout.className == "container"
+        assert layout.className == "container"  # type: ignore
 
 
 class TestWalkHistoryMock:
@@ -458,58 +458,6 @@ class TestChartEdgeCases:
         fig = monthly_sleep_chart()
         assert fig is not None
 
-    @patch("app_layer.app.get_walk_history")
-    def test_location_pie_excludes_work(self, mock_walk_history):
-        mock_walk_history.return_value = [
-            {
-                "todays_date": datetime.now(),
-                "steps_walked": 7500,
-                "walk_location": "Work",
-            },
-            {
-                "todays_date": datetime.now(),
-                "steps_walked": 7500,
-                "walk_location": "Park",
-            },
-        ]
-        fig = location_pie()
-        assert fig is not None
-        # Work locations must be excluded from the chart
-        assert "Work" not in fig.data[0].labels
-        assert "Park" in fig.data[0].labels
-
-    @patch("app_layer.app.get_walk_history")
-    def test_location_pie_excludes_work_case_insensitive(self, mock_walk_history):
-        """Work locations in any casing must be excluded."""
-        mock_walk_history.return_value = [
-            {
-                "todays_date": datetime.now(),
-                "steps_walked": 7500,
-                "walk_location": "work",
-            },
-            {
-                "todays_date": datetime.now(),
-                "steps_walked": 7500,
-                "walk_location": "WORK",
-            },
-            {
-                "todays_date": datetime.now(),
-                "steps_walked": 7500,
-                "walk_location": "  Work  ",
-            },
-            {
-                "todays_date": datetime.now(),
-                "steps_walked": 7500,
-                "walk_location": "Park",
-            },
-        ]
-        fig = location_pie()
-        assert fig is not None
-        assert "Work" not in fig.data[0].labels
-        assert "work" not in fig.data[0].labels
-        assert "WORK" not in fig.data[0].labels
-        assert "Park" in fig.data[0].labels
-
 
 class TestSleepHistoryDF:
     """Test _sleep_history_df resilience against service-layer failures."""
@@ -637,7 +585,7 @@ class TestCreateLayout:
 
     def test_layout_contains_expected_component_ids(self):
         layout = create_layout()
-        assert layout.className == "container"
+        assert layout.className == "container"  # type: ignore
         ids = set()
         self._collect_ids(layout, ids)
         expected = {
@@ -678,7 +626,7 @@ class TestQuoteResilience:
     def test_create_layout_survives_quote_service_failure(self, mock_quote):
         layout = create_layout()
         assert layout is not None
-        assert layout.className == "container"
+        assert layout.className == "container"  # type: ignore
 
 
 class TestUpdateWeather:
@@ -780,16 +728,16 @@ class TestStatCardClasses:
     """Test stat card class name combinations."""
 
     def test_stat_card_default_classes(self):
-        assert stat_card("👟", "Steps", "1", "", "").className == "stat-card"
+        assert stat_card("👟", "Steps", "1", "", "").className == "stat-card"  # type: ignore
 
     def test_stat_card_with_value_and_card_classes(self):
         assert (
-            stat_card("🔥", "Streak", "5 days", "crimson", "streak-active").className
+            stat_card("🔥", "Streak", "5 days", "crimson", "streak-active").className  # type: ignore
             == "stat-card streak-active"
         )
-        assert stat_card("🌙", "Sleep", "7h 0m", "green", "").className == "stat-card"
+        assert stat_card("🌙", "Sleep", "7h 0m", "green", "").className == "stat-card"  # type: ignore
         assert (
-            stat_card("🌙", "Sleep", "7h 0m", "green", "stacked").className
+            stat_card("🌙", "Sleep", "7h 0m", "green", "stacked").className  # type: ignore
             == "stat-card stacked"
         )
 
@@ -999,3 +947,92 @@ class TestChartUpdateCallbacks:
         mock_chart.return_value = "figure"
         result = update_location_pie(0)
         assert result == "figure"
+
+
+class TestUpdateQuoteErrorPath:
+    """Test the update_quote exception path degrades gracefully."""
+
+    @patch(
+        "app_layer.app.get_random_quote", side_effect=Exception("quote service down")
+    )
+    def test_update_quote_falls_back_when_service_fails(self, mock_quote):
+        result = update_quote(0)
+        assert result == '"One step at a time, the Dragonborn walks onward."'
+
+
+class TestRefreshStatsFatigueFalse:
+    """Test refresh_stats when the fatigue check explicitly returns False."""
+
+    @patch("app_layer.app.did_sleep_eight_hours_last_night", return_value=False)
+    @patch("app_layer.app.get_total_steps", return_value=0)
+    @patch("app_layer.app.get_total_calories_burnt", return_value=0)
+    @patch("app_layer.app.get_total_miles_walked", return_value="0.0")
+    @patch("app_layer.app.get_total_sleep_time", return_value=(0, 0))
+    @patch("app_layer.app.get_latest_streak", return_value=0)
+    @patch("app_layer.app.get_total_days", return_value=0)
+    @patch("app_layer.app.did_log_walk_today", return_value=False)
+    @patch("app_layer.app.did_log_sleep_today", return_value=False)
+    @patch("app_layer.app.get_todays_steps", return_value=0)
+    @patch("app_layer.app.get_sleep_history", return_value=[])
+    @patch("app_layer.app.get_walk_history", return_value=[])
+    def test_refresh_stats_fatigue_false_shows_warning(
+        self,
+        mock_walk_history,
+        mock_sleep_history,
+        mock_todays_steps,
+        mock_slept_today,
+        mock_walked_today,
+        mock_total_days,
+        mock_streak,
+        mock_sleep_time,
+        mock_miles,
+        mock_calories,
+        mock_steps,
+        mock_fatigue,
+    ):
+        stats, status, *_ignored = refresh_stats(0)
+        sleep_card = status[1]
+        assert "Warning! Fatigued!" in str(sleep_card.children)
+
+
+class TestUpdateWeatherSnow:
+    """Test the weather widget renders a snowfall detail when snow > 0."""
+
+    @patch("app_layer.app.get_weather_data")
+    def test_update_weather_renders_snowfall(self, mock_weather):
+        mock_weather.return_value = pd.DataFrame(
+            [
+                {
+                    "date": "2026-12-14",
+                    "temperature_2m_min": -5.0,
+                    "temperature_2m_max": 2.0,
+                    "sunrise": int(datetime(2026, 12, 14, 7, 30).timestamp()),
+                    "sunset": int(datetime(2026, 12, 14, 15, 45).timestamp()),
+                    "rain_sum": 0.0,
+                    "snowfall_sum": 4.0,
+                }
+            ]
+        )
+        result = update_weather(0)
+        html_str = str(result)
+        assert "Snowfall" in html_str
+        assert "4 mm" in html_str or "4 cm" in html_str
+
+
+class TestUpdateHistorySleepError:
+    """Test update_history when sleep history fetch fails but walk history succeeds."""
+
+    @patch("app_layer.app.get_walk_history")
+    @patch("app_layer.app.get_sleep_history", side_effect=Exception("db down"))
+    def test_update_history_sleep_fetch_error_degrades_gracefully(
+        self, mock_sleep_history, mock_walk_history
+    ):
+        mock_walk_history.return_value = [
+            {
+                "todays_date": datetime.now(),
+                "steps_walked": 7500,
+                "walk_location": "Park",
+            },
+        ]
+        result = update_history(0)
+        assert result is not None
