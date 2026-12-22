@@ -1125,7 +1125,7 @@ class TestGoalProgressCard:
         assert bar.style["width"] == "0%"
 
     def test_goal_progress_card_with_extra_class(self):
-        card = goal_progress_card("👟", "Daily Steps Goal", 0, 8_000, "steps", "accent")
+        card = goal_progress_card("👟", "Daily Steps Goal", 0, 6_000, "steps", "accent")
         assert card.className == "goal-card accent"  # type: ignore
 
 
@@ -1319,7 +1319,7 @@ class TestUpdateGoals:
         cards = update_goals(0)
         assert len(cards) == 2
         assert "Daily Steps Goal" in str(cards[0])
-        assert "4,000 / 8,000 steps" in str(cards[0])
+        assert "4,000 / 6,000 steps" in str(cards[0])
         assert "Daily Sleep Goal" in str(cards[1])
         assert "7.5 / 8 hours" in str(cards[1])
 
@@ -1328,7 +1328,7 @@ class TestUpdateGoals:
     def test_update_goals_degrades_gracefully(self, mock_steps, mock_sleep):
         cards = update_goals(0)
         assert len(cards) == 2
-        assert "0 / 8,000 steps" in str(cards[0])
+        assert "0 / 6,000 steps" in str(cards[0])
         assert "0 / 8 hours" in str(cards[1])
 
 

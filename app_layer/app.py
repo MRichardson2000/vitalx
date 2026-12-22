@@ -922,9 +922,7 @@ def create_layout() -> html.Div:
                     # Toast container
                     html.Div(id="toast-container", className="toast-container"),
                     # Auto-refresh interval
-                    dcc.Interval(
-                        id="refresh-interval", interval=86400000, n_intervals=0
-                    ),
+                    dcc.Interval(id="refresh-interval", interval=60000, n_intervals=0),
                     # Toast store and dismiss timer
                     dcc.Store(id="toast-store", data=None),
                     dcc.Interval(
@@ -972,7 +970,7 @@ def update_quote(_: int) -> str:
         Output("sleep-output", "className", allow_duplicate=True),
     ],
     Input("refresh-interval", "n_intervals"),
-    prevent_initial_call=True,
+    prevent_initial_call="initial_duplicate",
 )
 def refresh_stats(_: int) -> tuple[list[html.Div], list[html.Div], str, str, str, str]:
     """Refresh stat cards, status badges, and clear submission messages.
