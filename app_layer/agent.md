@@ -19,6 +19,8 @@
 - Make sure there are no type hint errors.
 - If a change breaks the front-end functionality, diagnose and fix it immediately.
 - Document any setup or environment variables needed inside this folder.
+- Do not push to github
+- Do not touch production databases
 
 ## Code Conventions (app_layer/)
 - **Type hints:** All public functions and callbacks must have type hints (parameters and return types).

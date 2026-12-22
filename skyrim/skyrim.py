@@ -82,7 +82,7 @@ def skyrim_journey(
 
     Args:
         locations (list[dict[str, Any]]): A list of dictionary objects representing
-            the path between cities. Defaults to `SKYRIM_CITIES`.
+            the path between cities. Defaults to SKYRIM_CITIES.
 
     Returns:
         tuple[str, str, int, int]: A tuple containing:
@@ -92,7 +92,7 @@ def skyrim_journey(
             - Number of full map loops completed (int)
 
     Side Effects:
-        Updates and saves the application state to disk via `save_state()`.
+        Updates and saves the application state to disk via save_state().
     """
     # current state is loaded from the state file
     state = load_state()

@@ -7,6 +7,7 @@ sys.path.insert(
     0, str(Path(__file__).parent.parent.parent)
 )  # project root: makes app_layer importable
 
+import dash
 import pandas as pd
 from unittest.mock import patch
 from datetime import datetime, timedelta
@@ -18,6 +19,8 @@ from app_layer.app import (
     location_pie,
     stat_card,
     status_card,
+    goal_progress_card,
+    weekly_summary_card,
     create_layout,
     submit_walk,
     submit_sleep,
@@ -32,6 +35,17 @@ from app_layer.app import (
     update_monthly_chart,
     update_sleep_pie,
     update_location_pie,
+    update_artists,
+    update_goals,
+    render_toast,
+    clear_walk_form,
+    clear_sleep_form,
+    update_weekly_summary,
+    update_weekly_summary_date,
+    _todays_artists,
+    _todays_steps_from_history,
+    _todays_sleep_from_history,
+    _weekly_summary,
 )
 from vitalx.exceptions import ValidationError, DatabaseError
 
@@ -190,7 +204,7 @@ class TestSubmitWalk:
         mock_insert_walk,
         mock_did_log,
     ):
-        msg, *_ignored, cls = submit_walk(1, "Park", "7500", "300", "4.2")
+        msg, *_ignored, cls, _toast = submit_walk(1, "Park", "7500", "300", "4.2")
         assert "Walk recorded! Streak maintained" in msg
         assert cls == "output-message visible success"
         mock_insert_walk.assert_called_once()
@@ -213,32 +227,34 @@ class TestSubmitWalk:
         mock_insert_walk,
         mock_did_log,
     ):
-        msg, *_ignored, cls = submit_walk(1, "Park", "100", "300", "4.2")
+        msg, *_ignored, cls, _toast = submit_walk(1, "Park", "100", "300", "4.2")
         assert "below streak threshold" in msg
         assert cls == "output-message visible success"
         mock_update_streak.assert_not_called()
 
     @patch("app_layer.app.did_log_walk_today", return_value=True)
     def test_submit_walk_duplicate_today(self, mock_did_log):
-        msg, *_ignored, cls = submit_walk(1, "Park", "7500", "300", "4.2")
+        msg, *_ignored, cls, _toast = submit_walk(1, "Park", "7500", "300", "4.2")
         assert "already logged" in msg
         assert cls == "output-message visible info"
 
     @patch("app_layer.app.did_log_walk_today", return_value=False)
     def test_submit_walk_invalid_steps_type_error(self, mock_did_log):
-        msg, *_ignored, cls = submit_walk(1, "Park", "not-a-number", "300", "4.2")
+        msg, *_ignored, cls, _toast = submit_walk(
+            1, "Park", "not-a-number", "300", "4.2"
+        )
         assert "Invalid input" in msg
         assert cls == "output-message visible error"
 
     @patch("app_layer.app.did_log_walk_today", return_value=False)
     def test_submit_walk_missing_values(self, mock_did_log):
-        msg, *_ignored, cls = submit_walk(1, None, None, None, None)
+        msg, *_ignored, cls, _toast = submit_walk(1, None, None, None, None)
         assert "Invalid input" in msg
         assert cls == "output-message visible error"
 
     @patch("app_layer.app.did_log_walk_today", return_value=False)
     def test_submit_walk_blank_location(self, mock_did_log):
-        msg, *_ignored, cls = submit_walk(1, "   ", "7500", "300", "4.2")
+        msg, *_ignored, cls, _toast = submit_walk(1, "   ", "7500", "300", "4.2")
         assert "Invalid input" in msg
         assert cls == "output-message visible error"
 
@@ -248,19 +264,19 @@ class TestSubmitWalk:
         side_effect=ValidationError("Steps walked must be greater than 0"),
     )
     def test_submit_walk_validation_error(self, mock_validate_walk, mock_did_log):
-        msg, *_ignored, cls = submit_walk(1, "Park", "0", "300", "4.2")
+        msg, *_ignored, cls, _toast = submit_walk(1, "Park", "0", "300", "4.2")
         assert "Invalid input" in msg
         assert cls == "output-message visible error"
 
     @patch("app_layer.app.did_log_walk_today", return_value=False)
     @patch("app_layer.app.insert_walk", side_effect=DatabaseError("connection lost"))
     def test_submit_walk_database_error(self, mock_insert_walk, mock_did_log):
-        msg, *_ignored, cls = submit_walk(1, "Park", "7500", "300", "4.2")
+        msg, *_ignored, cls, _toast = submit_walk(1, "Park", "7500", "300", "4.2")
         assert "Failed to save walk" in msg
         assert cls == "output-message visible error"
 
     def test_submit_walk_no_clicks(self):
-        msg, *_ignored, cls = submit_walk(0, "Park", "7500", "300", "4.2")
+        msg, *_ignored, cls, _toast = submit_walk(0, "Park", "7500", "300", "4.2")
         assert msg == ""
         assert cls == "output-message"
 
@@ -274,7 +290,7 @@ class TestSubmitSleep:
     def test_submit_sleep_success_good(
         self, mock_validate_sleep, mock_insert_sleep, mock_did_log
     ):
-        msg, *_ignored, cls = submit_sleep(1, "8", "0", True)
+        msg, *_ignored, cls, _toast = submit_sleep(1, "8", "0", True)
         assert "Sleep recorded: 8h 0m — Good sleep" in msg
         assert cls == "output-message visible success"
 
@@ -284,25 +300,25 @@ class TestSubmitSleep:
     def test_submit_sleep_success_bad(
         self, mock_validate_sleep, mock_insert_sleep, mock_did_log
     ):
-        msg, *_ignored, cls = submit_sleep(1, "6", "30", False)
+        msg, *_ignored, cls, _toast = submit_sleep(1, "6", "30", False)
         assert "Bad sleep" in msg
         assert cls == "output-message visible success"
 
     @patch("app_layer.app.did_log_sleep_today", return_value=True)
     def test_submit_sleep_duplicate_today(self, mock_did_log):
-        msg, *_ignored, cls = submit_sleep(1, "8", "0", True)
+        msg, *_ignored, cls, _toast = submit_sleep(1, "8", "0", True)
         assert "already logged" in msg
         assert cls == "output-message visible info"
 
     @patch("app_layer.app.did_log_sleep_today", return_value=False)
     def test_submit_sleep_invalid_hours(self, mock_did_log):
-        msg, *_ignored, cls = submit_sleep(1, "not-a-number", "0", True)
+        msg, *_ignored, cls, _toast = submit_sleep(1, "not-a-number", "0", True)
         assert "Invalid input" in msg
         assert cls == "output-message visible error"
 
     @patch("app_layer.app.did_log_sleep_today", return_value=False)
     def test_submit_sleep_missing_values(self, mock_did_log):
-        msg, *_ignored, cls = submit_sleep(1, None, None, True)
+        msg, *_ignored, cls, _toast = submit_sleep(1, None, None, True)
         assert "Invalid input" in msg
         assert cls == "output-message visible error"
 
@@ -312,19 +328,19 @@ class TestSubmitSleep:
         side_effect=ValidationError("Hours slept cannot be blank"),
     )
     def test_submit_sleep_validation_error(self, mock_validate_sleep, mock_did_log):
-        msg, *_ignored, cls = submit_sleep(1, "0", "0", True)
+        msg, *_ignored, cls, _toast = submit_sleep(1, "0", "0", True)
         assert "Invalid input" in msg
         assert cls == "output-message visible error"
 
     @patch("app_layer.app.did_log_sleep_today", return_value=False)
     @patch("app_layer.app.insert_sleep", side_effect=DatabaseError("connection lost"))
     def test_submit_sleep_database_error(self, mock_insert_sleep, mock_did_log):
-        msg, *_ignored, cls = submit_sleep(1, "8", "0", True)
+        msg, *_ignored, cls, _toast = submit_sleep(1, "8", "0", True)
         assert "Failed to save sleep" in msg
         assert cls == "output-message visible error"
 
     def test_submit_sleep_no_clicks(self):
-        msg, *_ignored, cls = submit_sleep(0, "8", "0", True)
+        msg, *_ignored, cls, _toast = submit_sleep(0, "8", "0", True)
         assert msg == ""
         assert cls == "output-message"
 
@@ -606,6 +622,8 @@ class TestCreateLayout:
             "sleep-output",
             "weather-display",
             "skyrim-display",
+            "artists-display",
+            "artists-date",
             "refresh-interval",
             "weekly-steps-chart",
             "monthly-sleep-chart",
@@ -677,6 +695,54 @@ class TestUpdateSkyrim:
     @patch("app_layer.app.skyrim_journey", side_effect=Exception("journey failed"))
     def test_update_skyrim_error(self, mock_journey):
         assert "Could not load journey" in update_skyrim(0, 0)
+
+
+class TestArtists:
+    """Test the Artists of the Day callback and helper."""
+
+    @patch("app_layer.app.view_artist_selections")
+    def test_update_artists_renders_artist_list(self, mock_selections):
+        mock_selections.return_value = [
+            {"artist": "Architects"},
+            {"artist": "Of Mice & Men"},
+            {"artist": "Spiritbox"},
+        ]
+        children, date_str = update_artists(0)
+        html_str = str(children)
+        assert "Architects" in html_str
+        assert "Of Mice & Men" in html_str
+        assert "Spiritbox" in html_str
+        assert date_str == datetime.now().strftime("%A, %d %B %Y")
+
+    @patch("app_layer.app.view_artist_selections")
+    def test_update_artists_respects_limit(self, mock_selections):
+        mock_selections.return_value = [{"artist": f"Artist {i}"} for i in range(12)]
+        children, _ = update_artists(0)
+        html_str = str(children)
+        # Should only show ARTISTS_OF_THE_DAY_LIMIT (3) artists
+        assert html_str.count("Artist") == 3
+
+    @patch("app_layer.app.view_artist_selections", return_value=None)
+    def test_update_artists_no_selections(self, mock_selections):
+        children, date_str = update_artists(0)
+        assert "No artists selected yet" in str(children)
+        assert date_str == datetime.now().strftime("%A, %d %B %Y")
+
+    @patch(
+        "app_layer.app.view_artist_selections", side_effect=Exception("file missing")
+    )
+    def test_update_artists_degrades_gracefully(self, mock_selections):
+        children, date_str = update_artists(0)
+        assert "No artists selected yet" in str(children)
+        assert date_str == datetime.now().strftime("%A, %d %B %Y")
+
+    def test_todays_artists_respects_limit(self):
+        with patch(
+            "app_layer.app.view_artist_selections",
+            return_value=[{"artist": f"Artist {i}"} for i in range(10)],
+        ):
+            result = _todays_artists(limit=3)
+            assert len(result) == 3
 
 
 class TestRefreshStatsYesterdaysSteps:
@@ -914,7 +980,7 @@ class TestSubmitWalkBackupFailure:
         mock_insert_walk,
         mock_did_log,
     ):
-        msg, *_ignored, cls = submit_walk(1, "Park", "7500", "300", "4.2")
+        msg, *_ignored, cls, _toast = submit_walk(1, "Park", "7500", "300", "4.2")
         assert "Walk recorded! Streak maintained" in msg
         assert cls == "output-message visible success"
         mock_insert_walk.assert_called_once()
@@ -1036,3 +1102,320 @@ class TestUpdateHistorySleepError:
         ]
         result = update_history(0)
         assert result is not None
+
+
+class TestGoalProgressCard:
+    """Test the goal_progress_card component."""
+
+    def test_goal_progress_card_renders_progress_bar(self):
+        card = goal_progress_card("👟", "Daily Steps Goal", 4_000, 8_000, "steps")
+        assert card.className == "goal-card"  # type: ignore
+        assert "4,000 / 8,000 steps" in str(card)
+        bar = card.children[3].children[0]  # type: ignore
+        assert bar.style["width"] == "50%"
+
+    def test_goal_progress_card_caps_at_100_percent(self):
+        card = goal_progress_card("👟", "Daily Steps Goal", 12_000, 8_000, "steps")
+        bar = card.children[3].children[0]  # type: ignore
+        assert bar.style["width"] == "100%"
+
+    def test_goal_progress_card_zero_goal_is_safe(self):
+        card = goal_progress_card("👟", "Daily Steps Goal", 1_000, 0, "steps")
+        bar = card.children[3].children[0]  # type: ignore
+        assert bar.style["width"] == "0%"
+
+    def test_goal_progress_card_with_extra_class(self):
+        card = goal_progress_card("👟", "Daily Steps Goal", 0, 8_000, "steps", "accent")
+        assert card.className == "goal-card accent"  # type: ignore
+
+
+class TestWeeklySummaryCard:
+    """Test the weekly_summary_card component."""
+
+    def test_weekly_summary_card_default_class(self):
+        card = weekly_summary_card("👟", "Avg Steps / Day", "5,000")
+        assert card.className == "weekly-card"  # type: ignore
+        assert "Avg Steps / Day" in str(card)
+
+    def test_weekly_summary_card_with_extra_class(self):
+        card = weekly_summary_card("👟", "Avg Steps / Day", "5,000", "accent")
+        assert card.className == "weekly-card accent"  # type: ignore
+
+
+class TestTodaysStepsFromHistory:
+    """Test _todays_steps_from_history helper."""
+
+    @patch("app_layer.app.get_walk_history")
+    def test_sums_only_todays_steps(self, mock_history):
+        today = datetime.now()
+        yesterday = today - timedelta(days=1)
+        mock_history.return_value = [
+            {"todays_date": today, "steps_walked": 3_000},
+            {"todays_date": today, "steps_walked": 2_000},
+            {"todays_date": yesterday, "steps_walked": 9_000},
+        ]
+        assert _todays_steps_from_history() == 5_000
+
+    @patch("app_layer.app.get_walk_history")
+    def test_empty_history_returns_zero(self, mock_history):
+        mock_history.return_value = []
+        assert _todays_steps_from_history() == 0
+
+    @patch("app_layer.app.get_walk_history", side_effect=Exception("db down"))
+    def test_service_failure_returns_zero(self, mock_history):
+        assert _todays_steps_from_history() == 0
+
+    @patch("app_layer.app.get_walk_history")
+    def test_malformed_row_is_skipped(self, mock_history):
+        today = datetime.now()
+        mock_history.return_value = [
+            {"todays_date": "not-a-date", "steps_walked": 5_000},
+            {"todays_date": today, "steps_walked": 4_000},
+        ]
+        assert _todays_steps_from_history() == 4_000
+
+
+class TestTodaysSleepFromHistory:
+    """Test _todays_sleep_from_history helper."""
+
+    @patch("app_layer.app.get_sleep_history")
+    def test_sums_and_normalises_overflow_minutes(self, mock_history):
+        today = datetime.now()
+        yesterday = today - timedelta(days=1)
+        mock_history.return_value = [
+            {"todays_date": today, "hours_slept": 7, "minutes_slept": 45},
+            {"todays_date": today, "hours_slept": 0, "minutes_slept": 30},
+            {"todays_date": yesterday, "hours_slept": 8, "minutes_slept": 0},
+        ]
+        assert _todays_sleep_from_history() == (8, 15)
+
+    @patch("app_layer.app.get_sleep_history")
+    def test_empty_history_returns_zeroes(self, mock_history):
+        mock_history.return_value = []
+        assert _todays_sleep_from_history() == (0, 0)
+
+    @patch("app_layer.app.get_sleep_history", side_effect=Exception("db down"))
+    def test_service_failure_returns_zeroes(self, mock_history):
+        assert _todays_sleep_from_history() == (0, 0)
+
+    @patch("app_layer.app.get_sleep_history")
+    def test_malformed_row_is_skipped(self, mock_history):
+        today = datetime.now()
+        mock_history.return_value = [
+            {"todays_date": "bad", "hours_slept": 6, "minutes_slept": 0},
+            {"todays_date": today, "hours_slept": 7, "minutes_slept": 30},
+        ]
+        assert _todays_sleep_from_history() == (7, 30)
+
+
+class TestWeeklySummaryHelper:
+    """Test the _weekly_summary helper."""
+
+    def _rows(self, days_ago: int, key: str, value: int) -> dict:
+        return {"todays_date": datetime.now() - timedelta(days=days_ago), key: value}
+
+    @patch("app_layer.app.get_sleep_history")
+    @patch("app_layer.app.get_walk_history")
+    def test_computes_averages_and_bests(self, mock_walk_history, mock_sleep_history):
+        mock_walk_history.return_value = [
+            {
+                "todays_date": datetime.now(),
+                "steps_walked": 8_000,
+                "miles_walked": 4.2,
+            },
+            {
+                "todays_date": datetime.now() - timedelta(days=1),
+                "steps_walked": 4_000,
+                "miles_walked": 2.1,
+            },
+            {
+                "todays_date": datetime.now() - timedelta(days=10),
+                "steps_walked": 20_000,
+                "miles_walked": 10.0,
+            },  # outside the window
+        ]
+        mock_sleep_history.return_value = [
+            {"todays_date": datetime.now(), "hours_slept": 7, "minutes_slept": 0},
+            {
+                "todays_date": datetime.now() - timedelta(days=1),
+                "hours_slept": 8,
+                "minutes_slept": 30,
+            },
+        ]
+        summary = _weekly_summary()
+        assert summary["avg_steps"] == 6_000
+        assert summary["best_steps"] == 8_000
+        assert summary["avg_sleep"] == 7.8
+        assert summary["best_sleep"] == 8.5
+        assert summary["days_active"] == 2
+        assert summary["total_miles"] == 6.3
+
+    @patch("app_layer.app.get_sleep_history", return_value=[])
+    @patch("app_layer.app.get_walk_history", return_value=[])
+    def test_empty_histories_return_zeroes(self, mock_walk_history, mock_sleep_history):
+        summary = _weekly_summary()
+        assert summary == {
+            "avg_steps": 0,
+            "avg_sleep": 0,
+            "best_steps": 0,
+            "best_sleep": 0,
+            "days_active": 0,
+            "total_miles": 0.0,
+        }
+
+    @patch("app_layer.app.get_sleep_history", side_effect=Exception("db down"))
+    @patch("app_layer.app.get_walk_history", side_effect=Exception("db down"))
+    def test_both_services_down_degrades_gracefully(
+        self, mock_walk_history, mock_sleep_history
+    ):
+        summary = _weekly_summary()
+        assert summary["days_active"] == 0
+        assert summary["best_sleep"] == 0
+
+    @patch("app_layer.app.get_sleep_history", side_effect=Exception("db down"))
+    @patch("app_layer.app.get_walk_history")
+    def test_sleep_failure_keeps_walk_data(self, mock_walk_history, mock_sleep_history):
+        mock_walk_history.return_value = [self._rows(0, "steps_walked", 6_000)]
+        summary = _weekly_summary()
+        assert summary["avg_steps"] == 6_000
+        assert summary["days_active"] == 1
+        assert summary["avg_sleep"] == 0
+        assert summary["total_miles"] == 0.0
+
+    @patch("app_layer.app.get_sleep_history")
+    @patch("app_layer.app.get_walk_history", side_effect=Exception("db down"))
+    def test_walk_failure_keeps_sleep_data(self, mock_walk_history, mock_sleep_history):
+        mock_sleep_history.return_value = [
+            {"todays_date": datetime.now(), "hours_slept": 7, "minutes_slept": 0}
+        ]
+        summary = _weekly_summary()
+        assert summary["avg_steps"] == 0
+        assert summary["avg_sleep"] == 7
+        assert summary["days_active"] == 0
+        assert summary["total_miles"] == 0.0
+
+    @patch("app_layer.app.get_sleep_history")
+    @patch("app_layer.app.get_walk_history")
+    def test_malformed_rows_are_skipped(self, mock_walk_history, mock_sleep_history):
+        mock_walk_history.return_value = [
+            {"todays_date": "bad", "steps_walked": 5_000},
+            self._rows(0, "steps_walked", 7_000),
+        ]
+        mock_sleep_history.return_value = [
+            {"todays_date": "bad", "hours_slept": 5, "minutes_slept": 0},
+            {"todays_date": datetime.now(), "hours_slept": 6, "minutes_slept": 0},
+        ]
+        summary = _weekly_summary()
+        assert summary["avg_steps"] == 7_000
+        assert summary["avg_sleep"] == 6
+
+
+class TestUpdateGoals:
+    """Test the update_goals callback."""
+
+    @patch("app_layer.app._todays_sleep_from_history", return_value=(7, 30))
+    @patch("app_layer.app._todays_steps_from_history", return_value=4_000)
+    def test_update_goals_renders_step_and_sleep_cards(self, mock_steps, mock_sleep):
+        cards = update_goals(0)
+        assert len(cards) == 2
+        assert "Daily Steps Goal" in str(cards[0])
+        assert "4,000 / 8,000 steps" in str(cards[0])
+        assert "Daily Sleep Goal" in str(cards[1])
+        assert "7.5 / 8 hours" in str(cards[1])
+
+    @patch("app_layer.app._todays_sleep_from_history", side_effect=Exception("db down"))
+    @patch("app_layer.app._todays_steps_from_history", side_effect=Exception("db down"))
+    def test_update_goals_degrades_gracefully(self, mock_steps, mock_sleep):
+        cards = update_goals(0)
+        assert len(cards) == 2
+        assert "0 / 8,000 steps" in str(cards[0])
+        assert "0 / 8 hours" in str(cards[1])
+
+
+class TestRenderToast:
+    """Test the render_toast callback."""
+
+    @patch("app_layer.app.callback_context")
+    def test_no_trigger_returns_empty(self, mock_ctx):
+        mock_ctx.triggered = []
+        children, data = render_toast(None, 0, None)
+        assert children == ""
+        assert data is dash.no_update
+
+    @patch("app_layer.app.callback_context")
+    def test_dismiss_interval_clears_toast(self, mock_ctx):
+        mock_ctx.triggered = [{"prop_id": "toast-dismiss-interval.n_intervals"}]
+        children, data = render_toast(0, 1, {"message": "hi", "type": "success"})
+        assert children == ""
+        assert data is None
+
+    @patch("app_layer.app.callback_context")
+    def test_store_trigger_renders_toast(self, mock_ctx):
+        mock_ctx.triggered = [{"prop_id": "toast-store.modified_timestamp"}]
+        children, data = render_toast(
+            0, 0, {"message": "Walk recorded!", "type": "success"}
+        )
+        assert children.className == "toast success"  # type: ignore
+        assert "Walk recorded!" in str(children)
+        assert data is None
+
+    @patch("app_layer.app.callback_context")
+    def test_store_trigger_without_data_is_no_update(self, mock_ctx):
+        mock_ctx.triggered = [{"prop_id": "toast-store.modified_timestamp"}]
+        children, data = render_toast(0, 0, None)
+        assert children == ""
+        assert data is dash.no_update
+
+
+class TestClearForms:
+    """Test clear_walk_form and clear_sleep_form callbacks."""
+
+    def test_clear_walk_form_with_clicks(self):
+        assert clear_walk_form(1) == ("", "", "", "")
+
+    def test_clear_walk_form_without_clicks(self):
+        assert clear_walk_form(None) == ("", "", "", "")
+
+    def test_clear_sleep_form_with_clicks(self):
+        assert clear_sleep_form(1) == ("", "")
+
+    def test_clear_sleep_form_without_clicks(self):
+        assert clear_sleep_form(0) == ("", "")
+
+
+class TestUpdateWeeklySummary:
+    """Test the update_weekly_summary and update_weekly_summary_date callbacks."""
+
+    @patch("app_layer.app._weekly_summary")
+    def test_update_weekly_summary_renders_six_cards(self, mock_summary):
+        mock_summary.return_value = {
+            "avg_steps": 6_000,
+            "avg_sleep": 7.5,
+            "best_steps": 9_000,
+            "best_sleep": 8.2,
+            "days_active": 4,
+            "total_miles": 12.6,
+        }
+        cards = update_weekly_summary(0)
+        assert len(cards) == 6
+        html_str = "".join(str(card) for card in cards)
+        assert "6,000" in html_str
+        assert "7.5h" in html_str
+        assert "9,000" in html_str
+        assert "8.2h" in html_str
+        assert "4 / 7" in html_str
+        assert "12.6 mi" in html_str
+
+    @patch("app_layer.app._weekly_summary", side_effect=Exception("db down"))
+    def test_update_weekly_summary_degrades_gracefully(self, mock_summary):
+        cards = update_weekly_summary(0)
+        assert len(cards) == 6
+        html_str = "".join(str(card) for card in cards)
+        assert "0" in html_str
+
+    def test_update_weekly_summary_date_formats_range(self):
+        label = update_weekly_summary_date(0)
+        today = datetime.now().date()
+        start = today - timedelta(days=6)
+        assert start.strftime("%d %b") in label
+        assert today.strftime("%d %b %Y") in label
