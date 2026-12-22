@@ -89,7 +89,7 @@ CRIMSON_FILL = "rgba(178, 34, 34, 0.15)"
 ARTISTS_OF_THE_DAY_LIMIT = 3
 
 # Daily goals — targets used by the goal progress widgets.
-DAILY_STEP_GOAL = 8_000
+DAILY_STEP_GOAL = 6_000
 DAILY_SLEEP_GOAL_HOURS = 8
 
 
