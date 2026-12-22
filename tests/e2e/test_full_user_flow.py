@@ -18,7 +18,7 @@ def test_complete_walk_entry_flow(monkeypatch):
     monkeypatch.setattr("app_layer.app.export_tables_to_spreadsheets", mock_export)
     mock_backup = MagicMock()
     monkeypatch.setattr("app_layer.app.perform_daily_pg_backup", mock_backup)
-    message, _, _, _, _, css_class = app_module.submit_walk(
+    message, _, _, _, _, css_class, _toast = app_module.submit_walk(
         1, "test_location", 7100, 300, 4.6
     )
     assert "Walk recorded" in message
@@ -35,7 +35,7 @@ def test_complete_sleep_entry_flow(monkeypatch):
     monkeypatch.setattr("app_layer.app.did_log_sleep_today", lambda: False)
     mock_insert_sleep = MagicMock()
     monkeypatch.setattr("app_layer.app.insert_sleep", mock_insert_sleep)
-    message, _, _, css_class = app_module.submit_sleep(1, 8, 0, True)
+    message, _, _, css_class, _toast = app_module.submit_sleep(1, 8, 0, True)
     assert "Sleep recorded: 8h 0m — Good sleep" in message
     assert css_class == "output-message visible success"
     mock_insert_sleep.assert_called_once()
@@ -99,7 +99,7 @@ def test_skyrim_journey_widget_advances(monkeypatch):
 def test_duplicate_walk_prevention_e2e(monkeypatch):
     monkeypatch.setattr("app_layer.app.did_log_walk_today", lambda: True)
     monkeypatch.setattr("app_layer.app.insert_walk", MagicMock())
-    message, _, _, _, _, css_class = app_module.submit_walk(
+    message, _, _, _, _, css_class, _toast = app_module.submit_walk(
         1, "test_location", 7100, 300, 4.6
     )
     assert "already logged a walk today" in message

@@ -66,8 +66,6 @@ gunzip < backups/vitalx_backup_2026-11-17.sql.gz | docker exec -i vitalx_db psql
 run the below on mac (Change the date in the file name to today):
 gunzip < backups/vitalx_backup_2026-11-17.sql.gz | docker exec -i vitalx_db psql -U postgres -d vitalx
 
-Then make verify
-
 and this to make sure the data is in the database
 
 make verify
@@ -96,7 +94,7 @@ The weather API (openmeteo) is set to run on an infinite loop. But this - on con
 
 ## CLI
 
-VitalX ships with a terminal CLI so you can log your daily data and view your
+VitalX comes with a terminal CLI so you can log your daily data and view your
 stats without opening the browser if preferred to run this way. Install it once with uv pip install -e 
 and then run commands via the vitalx command. It's not essential to the project but I wanted to learn how to build a cli
 
@@ -131,7 +129,7 @@ The UI layer is the dash app so it handles the layout, callbacks, user input and
 The service layer is the service.py and this is the logic for the app. New features go here.
 The database layer handles loading the sql files, executing queries, fetching results etc
 
-I am using cline ai agent as my front end developer, it only looks after the app_layer folder as per instructions in the agent.md file
+My app_layer folder is managed by an ai agent as per instructions in the agent.md file. This is now a finished project so no current ai agent is in use. 
 
 Once you make changes to the code, you need to restart your Docker containers. It's actually easier to just use one of the restore commands in the make file anyhow.
 

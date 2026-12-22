@@ -235,6 +235,46 @@ h3 { font-size: 1.25rem; color: var(--vx-text-muted); }
 .progress-bar { height: 100%; background: linear-gradient(90deg, var(--vx-primary), var(--vx-primary-glow)); width: 0%; transition: width 0.5s ease; box-shadow: 0 0 10px rgba(178, 34, 34, 0.5); }
 .skyrim-stats { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--vx-text-muted); }
 
+/* Artists of the Day — photo-friendly block */
+.artists-section { margin-bottom: 2rem; }
+.artists-block {
+  background: var(--vx-surface-elev);
+  border: 2px solid var(--vx-border);
+  border-radius: var(--vx-radius);
+  padding: 1.5rem 2rem;
+  text-align: left;
+  box-shadow: var(--vx-shadow-hover);
+  position: relative;
+  overflow: hidden;
+}
+.artists-block::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 4px;
+  background: linear-gradient(90deg, var(--vx-primary), var(--vx-primary-glow));
+}
+.artists-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+.artists-item {
+  font-size: 1rem;
+  color: var(--vx-text);
+  font-weight: 600;
+  margin: 0.25rem 0;
+  padding-left: 1.25rem;
+  position: relative;
+}
+.artists-item::before {
+  content: "•";
+  position: absolute;
+  left: 0;
+  color: var(--vx-primary);
+  font-weight: 700;
+}
+
 /* Analytics */
 .analytics-section { margin-bottom: 2rem; }
 .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
@@ -287,12 +327,100 @@ h3 { font-size: 1.25rem; color: var(--vx-text-muted); }
 @keyframes streakPulse { 0%, 100% { box-shadow: 0 0 10px rgba(178, 34, 34, 0.3); } 50% { box-shadow: 0 0 20px rgba(178, 34, 34, 0.8); } }
 .streak-active { animation: streakPulse 2s infinite; }
 
+/* Daily Goal Progress */
+.goal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+.goal-card {
+  background: var(--vx-surface);
+  border: 1px solid var(--vx-border);
+  border-radius: var(--vx-radius);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transition: all var(--vx-transition);
+  position: relative;
+  overflow: hidden;
+}
+.goal-card::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, var(--vx-primary), var(--vx-primary-glow));
+  opacity: 0;
+  transition: opacity var(--vx-transition);
+}
+.goal-card:hover {
+  border-color: var(--vx-primary);
+  transform: translateY(-4px);
+  box-shadow: var(--vx-shadow-hover);
+}
+.goal-card:hover::before { opacity: 1; }
+.goal-card .progress-container {
+  width: 100%;
+  background: var(--vx-bg);
+  border: 1px solid var(--vx-border);
+  border-radius: 10px;
+  height: 10px;
+  overflow: hidden;
+  margin-top: 1rem;
+}
+.goal-card .progress-bar {
+  height: 100%;
+  width: 0%;
+  transition: width 0.5s ease;
+  box-shadow: 0 0 10px rgba(178, 34, 34, 0.5);
+}
+
+/* Weekly Summary */
+.weekly-summary-section { margin-bottom: 2rem; }
+.weekly-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+}
+.weekly-card {
+  background: var(--vx-surface);
+  border: 1px solid var(--vx-border);
+  border-radius: var(--vx-radius);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transition: all var(--vx-transition);
+}
+.weekly-card:hover {
+  border-color: var(--vx-primary);
+  transform: translateY(-2px);
+}
+
+/* Clear buttons */
+.clear-btn {
+  background: var(--vx-surface-elev);
+  border: 1px solid var(--vx-border);
+  color: var(--vx-text-muted);
+}
+.clear-btn:hover {
+  background: var(--vx-error);
+  color: var(--vx-text);
+  border-color: var(--vx-error);
+}
+
 /* Responsive */
+@media (max-width: 1024px) {
+  .weekly-summary-grid { grid-template-columns: repeat(2, 1fr); }
+}
 @media (max-width: 768px) {
   .container { padding: 1rem; }
   .header-inner { padding: 0 1rem; }
   .app-title { font-size: 1.75rem; }
-  .stat-grid, .status-grid, .entry-grid, .widget-grid, .chart-grid { grid-template-columns: 1fr; }
+  .stat-grid, .status-grid, .entry-grid, .widget-grid, .chart-grid, .goal-grid, .weekly-summary-grid { grid-template-columns: 1fr; }
   .header-top { flex-direction: column; align-items: flex-start; }
 }
 

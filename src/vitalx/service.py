@@ -626,7 +626,6 @@ def get_latest_streak() -> int:
     return entry[0]
 
 
-# need to move to validation module at some point
 def validate_streak(steps_walked: int, required_steps: int = 6000) -> bool:
     """
     Validates if the walked steps meets the minimum daily requirement.

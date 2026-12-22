@@ -20,3 +20,7 @@ DEFAULT_STATE = {
     "last_todays_steps": 0,
     "loop_times": 0,
 }
+API_DIR = (Path(__file__).parents[2] / "api").resolve()
+MUSIC_XML = API_DIR / "music" / "Library.xml"
+SELECTED_MUSIC_JSON = API_DIR / "music" / "selected_music.json"
+LAST_PICKED_FILE = SELECTED_MUSIC_JSON.with_name(".last_picked")
